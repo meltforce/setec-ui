@@ -11,7 +11,6 @@ private struct PhoneSheet<Content: View>: View {
     let canSubmit: Bool
     /// Whether closing by a swipe would lose something.
     let hasInput: Bool
-    var isDestructive = false
     let submit: @MainActor () async -> Void
     @ViewBuilder let content: Content
     @State private var isSubmitting = false
@@ -38,14 +37,13 @@ private struct PhoneSheet<Content: View>: View {
                         .accessibilityIdentifier("phone.sheet.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action, role: isDestructive ? .destructive : nil) {
+                    Button(action) {
                         isSubmitting = true
                         Task {
                             await submit()
                             isSubmitting = false
                         }
                     }
-                    .tint(isDestructive ? Color.red : nil)
                     .disabled(!canSubmit || isSubmitting)
                     .accessibilityIdentifier("phone.sheet.submit")
                 }
@@ -240,74 +238,6 @@ struct PhoneTransferSheet: View {
     private var writer: PhoneWriter {
         PhoneWriter(store: store, lock: lock)
     }
-}
-
-/// Deletes a secret with all its versions. As on the Mac, its name has to be
-/// typed, here the last part alone. Face ID follows.
-struct PhoneDeleteSecretSheet: View {
-    @Environment(SecretStore.self) private var store
-    @Environment(AppLock.self) private var lock
-    let name: String
-    let finished: () -> Void
-    @State private var typed = ""
-
-    private var secret: Secret? {
-        store.secrets.first { $0.name == name }
-    }
-
-    private var leaf: String {
-        PhoneWriter.nameToType(for: name)
-    }
-
-    var body: some View {
-        PhoneSheet(
-            title: "Delete Secret",
-            action: "Delete",
-            canSubmit: secret != nil && PhoneWriter.confirmsDeletion(typed, of: name),
-            hasInput: !typed.isEmpty,
-            isDestructive: true,
-            submit: submit
-        ) {
-            Section {
-                Text(verbatim: name)
-                    .font(.callout.monospaced())
-            }
-            if let secret {
-                Section("What Happens") {
-                    Text(
-                        verbatim: secret.versions.count == 1
-                            ? "Its only version is deleted."
-                            :
-                            "All \(secret.versions.count) versions are deleted, including the active v\(secret.activeVersion)."
-                    )
-                    Text("Clients that fetch this name fail immediately.")
-                    Text("This cannot be undone. setec keeps no backup.")
-                        .foregroundStyle(.red)
-                }
-            }
-            Section {
-                TextField("Name", text: $typed, prompt: Text(verbatim: leaf))
-                    .font(.callout.monospaced())
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("phone.sheet.confirmName")
-            } header: {
-                Text(verbatim: "Type “\(leaf)” to Confirm")
-            }
-        }
-    }
-
-    private func submit() async {
-        if await PhoneWriter(store: store, lock: lock).delete(name) {
-            finished()
-        }
-    }
-}
-
-#Preview("Delete") {
-    PhoneDeleteSecretSheet(name: "apps/photos/api-key") {}
-        .environment(SecretStore.preview())
-        .environment(AppLock())
 }
 
 #Preview("New secret") {

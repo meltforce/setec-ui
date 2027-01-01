@@ -93,8 +93,8 @@ shot new-version-light light --demo --show infra/git-api-token --sheet version
 shot edit-light light --demo --show infra/git-api-token --sheet edit
 shot move-light light --demo --show apps/photos/api-key --sheet move
 shot activate-light light --demo --show infra/git-api-token --ask activate
-shot delete-light light --demo --show apps/photos/api-key --sheet delete
-shot delete-version-light light --demo --show apps/photos/api-key --ask delete
+shot delete-light light --demo --show apps/photos/api-key --ask delete
+shot delete-version-light light --demo --show apps/photos/api-key --ask delete-version
 shot locked-light light --demo --locked
 shot list-dark dark --demo
 shot detail-dark dark --demo --show infra/git-api-token

@@ -4,9 +4,12 @@ import SwiftUI
 struct PhoneSecretView: View {
     @Environment(SecretStore.self) private var store
     @Environment(AccessStore.self) private var access
+    @Environment(AppLock.self) private var lock
+    @Environment(\.dismiss) private var dismiss
     let name: String
     /// The question a demo launch opens with.
     var asksAtLaunch: String?
+    @State private var asksToDelete = false
 
     private var secret: Secret? {
         store.secrets.first { $0.name == name }
@@ -42,6 +45,34 @@ struct PhoneSecretView: View {
             }
         }
         .task { await access.loadIfNeeded() }
+        // An alert, which covers the screen and has a Cancel of its own. A
+        // bubble at the menu is too easy to confirm in passing.
+        .alert(Text(verbatim: "Delete \(name)?"), isPresented: $asksToDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete Secret", role: .destructive) {
+                Task { await deleteSecret() }
+            }
+        } message: {
+            Text(verbatim: deletionWarning)
+        }
+        // A demo launch asks once the secret is there, as the menu does.
+        .onChange(of: secret != nil, initial: true) { _, isThere in
+            if isThere, asksAtLaunch == "delete" {
+                asksToDelete = true
+            }
+        }
+    }
+
+    private var deletionWarning: String {
+        let count = secret?.versions.count ?? 0
+        return (count == 1 ? "Its only version is removed. " : "All \(count) versions are removed. ")
+            + "Clients that fetch this name fail immediately. setec keeps no backup."
+    }
+
+    private func deleteSecret() async {
+        if await PhoneWriter(store: store, lock: lock).delete(name) {
+            dismiss()
+        }
     }
 
     private func content(_ secret: Secret) -> some View {
@@ -106,7 +137,7 @@ struct PhoneSecretView: View {
                 Button("Move To…", systemImage: "arrow.right") { store.sheet = .moveSecret(name) }
                     .accessibilityIdentifier("phone.detail.moveTo")
                 Divider()
-                Button("Delete Secret…", systemImage: "trash", role: .destructive) { store.sheet = .deleteSecret(name) }
+                Button("Delete Secret…", systemImage: "trash", role: .destructive) { asksToDelete = true }
                     .accessibilityIdentifier("phone.detail.deleteSecret")
             }
             .disabled(secret == nil || store.busy != nil)

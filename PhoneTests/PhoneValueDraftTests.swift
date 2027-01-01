@@ -38,6 +38,14 @@ final class PhoneValueDraftTests: XCTestCase {
         XCTAssertFalse(draft.canSave)
     }
 
+    func testAFailedSecondFetchKeepsAnUnchangedValueFromBeingSaved() async {
+        let draft = PhoneValueDraft(isEdit: true)
+        await draft.startEdit { "old" }
+        let second = await draft.fetchCurrent { nil }
+        XCTAssertNil(second)
+        XCTAssertFalse(draft.canSave)
+    }
+
     func testANewVersionFetchesNothingByItself() async {
         let draft = PhoneValueDraft(isEdit: false)
         await draft.startEdit {

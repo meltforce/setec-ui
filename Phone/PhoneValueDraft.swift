@@ -26,8 +26,10 @@ final class PhoneValueDraft {
     }
 
     func fetchCurrent(_ fetch: @MainActor () async -> String?) async -> String? {
-        current = await fetch()
-        return current
+        let active = await fetch()
+        // A failed fetch does not take back what an earlier one brought.
+        current = active ?? current
+        return active
     }
 
     func startEdit(_ fetch: @MainActor () async -> String?) async {

@@ -56,7 +56,7 @@ struct PhoneVersionRow: View {
         }
         .task {
             asksToActivate = asksAtLaunch == "activate" && version == secret.latestVersion
-            asksToDelete = asksAtLaunch == "delete" && version == secret.versions.first
+            asksToDelete = asksAtLaunch == "delete-version" && version == secret.versions.first
         }
     }
 

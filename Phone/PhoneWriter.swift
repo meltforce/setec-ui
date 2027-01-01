@@ -45,15 +45,6 @@ struct PhoneWriter {
         return nil
     }
 
-    /// Deleting a secret takes the last part of its name, typed.
-    static func nameToType(for name: String) -> String {
-        name.split(separator: "/").last.map(String.init) ?? name
-    }
-
-    static func confirmsDeletion(_ typed: String, of name: String) -> Bool {
-        typed.trimmingCharacters(in: .whitespacesAndNewlines) == nameToType(for: name)
-    }
-
     func delete(_ name: String) async -> Bool {
         guard await lock.confirm("Delete \(name)") else { return false }
         if await store.deleteSecret(name: name) {

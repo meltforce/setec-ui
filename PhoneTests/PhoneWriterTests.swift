@@ -30,14 +30,6 @@ final class PhoneWriterTests: XCTestCase {
         XCTAssertFalse(writer.canCreate(name: "", value: "x"))
     }
 
-    func testDeletingASecretTakesItsTypedName() {
-        XCTAssertTrue(PhoneWriter.confirmsDeletion("api-key ", of: "apps/photos/api-key"))
-        XCTAssertTrue(PhoneWriter.confirmsDeletion("plain", of: "plain"))
-        XCTAssertFalse(PhoneWriter.confirmsDeletion("", of: "apps/photos/api-key"))
-        XCTAssertFalse(PhoneWriter.confirmsDeletion("api", of: "apps/photos/api-key"))
-        XCTAssertFalse(PhoneWriter.confirmsDeletion("API-KEY", of: "apps/photos/api-key"))
-    }
-
     func testTheActiveVersionOffersNoChange() {
         let secret = Secret(name: "a/b", versions: [1, 2, 3], activeVersion: 2)
         XCTAssertEqual(secret.versions.filter { PhoneWriter.offersChange(of: $0, in: secret) }, [1, 3])
