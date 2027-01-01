@@ -31,4 +31,4 @@ fetch() {
 fetch "https://github.com/nicklockwood/SwiftFormat/releases/download/$SWIFTFORMAT_VERSION/$SWIFTFORMAT_ASSET" \
   "$SWIFTFORMAT_SHA256" 'swiftformat*' "$SWIFTFORMAT"
 fetch "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/$SWIFTLINT_ASSET" \
-  "$SWIFTLINT_SHA256" 'swiftlint*' "$SWIFTLINT"
+  "$SWIFTLINT_SHA256" "$SWIFTLINT_BINARY" "$SWIFTLINT"
