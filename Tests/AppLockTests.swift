@@ -22,7 +22,7 @@ final class AppLockTests: XCTestCase {
             isEnabled: isEnabled,
             defaults: defaults,
             now: { self.time },
-            authenticate: {
+            authenticate: { _ in
                 self.attempts += 1
                 if let refusal = self.refusal {
                     throw refusal
@@ -100,6 +100,21 @@ final class AppLockTests: XCTestCase {
         await lock.didBecomeActive()
         leave(lock, for: 0)
         XCTAssertTrue(lock.isLocked)
+    }
+
+    func testAConfirmationAsksAgainAndARefusalDeniesIt() async {
+        let lock = makeLock()
+        let whileLocked = await lock.confirm("Delete a/b")
+        XCTAssertFalse(whileLocked)
+        XCTAssertEqual(attempts, 0, "the lock comes first")
+        await lock.didBecomeActive()
+        let granted = await lock.confirm("Delete a/b")
+        XCTAssertTrue(granted)
+        XCTAssertEqual(attempts, 2)
+        refusal = LAError(.userCancel)
+        let refused = await lock.confirm("Delete a/b")
+        XCTAssertFalse(refused)
+        XCTAssertFalse(lock.isLocked)
     }
 
     func testTheDemoIsNeverLockedButStillCovered() {

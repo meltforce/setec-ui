@@ -11,15 +11,18 @@ struct PhoneRootView: View {
     }
 
     var body: some View {
+        @Bindable var store = model.store
         NavigationStack(path: $path) {
             PhoneStartView(isDemo: model.isDemo, connect: model.connect)
                 .navigationDestination(for: PhoneRoute.self, destination: destination)
         }
+        .sheet(item: $store.sheet, content: sheet)
         .environment(model.store)
         .environment(model.access)
         .environment(model.lock)
         .task {
             await model.store.refresh()
+            model.store.sheet = model.sheetAtLaunch
             if model.revealsAtLaunch {
                 await model.store.reveal()
                 await model.store.copyActiveValue()
@@ -54,10 +57,44 @@ struct PhoneRootView: View {
     private func destination(_ route: PhoneRoute) -> some View {
         switch route {
         case let .list(scope): PhoneListView(scope: scope)
-        case let .secret(name): PhoneSecretView(name: name)
+        case let .secret(name): PhoneSecretView(name: name, asksAtLaunch: model.asksAtLaunch).id(name)
         case let .access(scope): PhoneAccessView(scope: scope)
         case .settings: PhoneSettingsView(model: model)
         }
+    }
+
+    @ViewBuilder
+    private func sheet(_ sheet: SecretStore.Sheet) -> some View {
+        switch sheet {
+        case .newSecret:
+            PhoneNewSecretSheet(prefix: openGroup.map { "\($0)/" } ?? "") { name in
+                model.store.sheet = nil
+                path.append(.secret(name))
+            }
+        case let .newVersion(name):
+            PhoneNewVersionSheet(name: name)
+        case let .copySecret(name):
+            PhoneTransferSheet(name: name, removesSource: false, finished: showTransferred)
+        case let .moveSecret(name):
+            PhoneTransferSheet(name: name, removesSource: true, finished: showTransferred)
+        case .deleteSecret, .deleteVersion:
+            // The iPhone asks at the control instead.
+            EmptyView()
+        }
+    }
+
+    private var openGroup: String? {
+        guard case let .list(.group(group)) = path.last else { return nil }
+        return group
+    }
+
+    /// The new name takes the old one's place, so Back leads to the list.
+    private func showTransferred(_ name: String) {
+        model.store.sheet = nil
+        if !path.isEmpty {
+            path.removeLast()
+        }
+        path.append(.secret(name))
     }
 }
 
@@ -96,7 +133,10 @@ struct PhoneStartView: View {
         .overlay { emptyState }
         .navigationTitle("Secrets")
         .navigationSubtitle(Text(verbatim: isDemo ? "Demo with invented data" : store.server?.host() ?? ""))
-        .toolbar { settingsItem }
+        .toolbar {
+            settingsItem
+            NewSecretItems()
+        }
         .secretSearch($query, count: store.secrets.count)
         .refreshesSecrets(store)
     }
@@ -162,6 +202,20 @@ struct PhoneStartView: View {
                 Label("Settings", systemImage: "gearshape")
             }
             .accessibilityIdentifier("phone.settings")
+        }
+    }
+}
+
+/// The bottom bar: the search, and New Secret beside it.
+struct NewSecretItems: ToolbarContent {
+    @Environment(SecretStore.self) private var store
+
+    var body: some ToolbarContent {
+        DefaultToolbarItem(kind: .search, placement: .bottomBar)
+        ToolbarSpacer(.fixed, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button("New Secret", systemImage: "plus") { store.sheet = .newSecret }
+                .accessibilityIdentifier("phone.new")
         }
     }
 }

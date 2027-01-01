@@ -43,7 +43,8 @@ SwiftUI:
 - A synthesized mouse move does not reach `.onHover`; assert hover in a UI
   test (`XCUIElement.hover()`).
 - A `confirmationDialog` cannot be driven by the agent; a destructive
-  confirmation is a sheet (`App/Sheets/DeleteVersionSheet.swift`).
+  confirmation is a sheet (`App/Sheets/DeleteVersionSheet.swift`). The iPhone
+  app asks with one at the control, as iOS does; `--ask` in the demo opens it.
 
 Release:
 

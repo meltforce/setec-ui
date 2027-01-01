@@ -76,7 +76,8 @@ and answers 401 against this API.
 | `App/Shell/` | The window: toolbar, sidebar, list, detail with its three sections, status bar. Each column opens with a shared 38-point header, so the three start on one line. |
 | `App/Sheets/` | New secret, New version, Delete secret, Delete version — all four in the same chrome. |
 | `Services/` | The setec client, the tailnet policy client, the tailnet identity, the pasteboard, the logger, `DebugServer` and `DemoServer`, an invented store inside the process (both DEBUG builds only). |
-| `Phone/` | The iPhone app, target `SetecPhone`, for iOS 27. It lists, searches, reveals and copies, behind Face ID, and cannot write yet. It reaches setec through the Tailscale app on the iPhone. `--demo` (DEBUG builds only) starts it on invented data. |
+| `PhoneTests/` | The iPhone app's unit tests. They run in the simulator, from `scripts/screenshots`. |
+| `Phone/` | The iPhone app, target `SetecPhone`, for iOS 27. It lists, searches, reveals and copies, behind Face ID, and writes as the Mac app does. It reaches setec through the Tailscale app on the iPhone. `--demo` (DEBUG builds only) starts it on invented data. |
 | `Resources/` | `Info.plist` and `App.entitlements` are generated from `project.yml` by `make project` and are gitignored. |
 | `project.yml` | The project definition. `*.xcodeproj` is generated from it and never committed. |
 | `tools/` | `check-workflow.sh`, which parses every workflow `run:` block with `/bin/bash -n`. |
