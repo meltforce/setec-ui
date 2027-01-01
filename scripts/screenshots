@@ -19,13 +19,15 @@ out=.build/screenshots
 rm -rf "$out"
 mkdir -p "$out"
 
-# The newest iOS runtime's last iPhone by name.
+# The newest "iPhone <n> Pro" on the newest runtime that has one. Not any
+# iPhone: the foldable one has two displays, and simctl refuses a screenshot
+# that does not name one of them.
 udid=$(xcrun simctl list devices available --json | python3 -c '
 import json, re, sys
-found = [([int(n) for n in re.findall(r"\d+", runtime)], device["name"], device["udid"])
+found = [([int(n) for n in re.findall(r"\d+", runtime)], int(model[1]), device["udid"])
          for runtime, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime
-         for device in devices if device["name"].startswith("iPhone")]
-if not found: sys.exit("no iPhone simulator is installed")
+         for device in devices if (model := re.fullmatch(r"iPhone (\d+) Pro", device["name"]))]
+if not found: sys.exit("no iPhone Pro simulator is installed")
 print(max(found)[2])')
 
 step "boot $udid"
@@ -36,7 +38,8 @@ step "build"
 xcodegen generate --quiet
 log=.build/screenshots-build.log
 if ! xcodebuild build -project SetecUI.xcodeproj -scheme SetecPhone -configuration Debug \
-  -derivedDataPath .build -destination "id=$udid" CODE_SIGNING_ALLOWED=NO >"$log" 2>&1; then
+  -derivedDataPath .build -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" \
+  CODE_SIGNING_ALLOWED=NO >"$log" 2>&1; then
   cat "$log"
   exit 1
 fi
