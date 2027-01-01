@@ -198,11 +198,7 @@ struct PhoneValueView: View {
     private var value: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let revealed {
-                // Not selectable: the system's own Copy would put the value on
-                // the pasteboard without an expiry and share it over Handoff.
-                Text(verbatim: revealed.value)
-                    .font(.callout.monospaced())
-                    .accessibilityIdentifier("phone.value.revealed")
+                ShieldedValue(value: revealed.value, identifier: "phone.value.revealed")
             } else {
                 Text(verbatim: String(repeating: "•", count: 20))
                     .font(.callout.monospaced())
