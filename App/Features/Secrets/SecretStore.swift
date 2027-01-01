@@ -194,6 +194,10 @@ final class SecretStore {
         if let selectedName, !secrets.contains(where: { $0.name == selectedName }) {
             self.selectedName = nil
         }
+        // Copy fetches the active version, so the value on screen is that one.
+        if let revealed, secrets.first(where: { $0.name == revealed.name })?.activeVersion != revealed.version {
+            hide()
+        }
     }
 
     // MARK: - Reveal and copy

@@ -29,6 +29,7 @@ on:
       - 'scripts/testflight/**'
       - 'project.yml'
       - 'Phone/**'
+      - 'App/Features/Access/**'
       - 'App/Features/Secrets/**'
       - 'Services/**'
 

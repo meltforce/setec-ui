@@ -10,7 +10,7 @@ set -euo pipefail
 source "$(dirname "$0")/lib/tools.sh"
 scripts/setup
 
-sources=(App Phone Services Tests UITests)
+sources=(App Phone PhoneTests Services Tests UITests)
 if [ "${1:-}" = --fix ]; then
   exec "$SWIFTFORMAT" "${sources[@]}"
 fi
