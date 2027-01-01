@@ -1,0 +1,115 @@
+# Builds the iPhone app and uploads it to TestFlight, without a Mac.
+#
+#   gh workflow run testflight.yml                  main
+#   gh workflow run testflight.yml -f ref=<branch>  a branch that is not merged
+#
+# Two jobs, because whatever runs beside the App Store Connect key can read it:
+#
+#   archive  builds the requested commit and holds no credential.
+#   upload   signs and uploads that archive with the scripts from main, in the
+#            environment `testflight`, which admits only main. Only there does
+#            the job get an OIDC token that the Tailscale federated identity
+#            accepts, and with it an ephemeral node that may read the key from
+#            setec. GitHub stores no key.
+#
+# A pull request runs archive alone. It is the only check that compiles the
+# iPhone app in Release, without DEBUG.
+name: testflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or commit to build'
+        required: true
+        default: main
+  pull_request:
+    paths:
+      - '.github/workflows/testflight.yml'
+      - 'scripts/testflight/**'
+      - 'project.yml'
+      - 'Phone/**'
+      - 'App/Features/Secrets/**'
+      - 'Services/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.event.pull_request.head.sha }}
+          path: source
+          persist-credentials: false
+      - run: command -v xcodegen || brew install --quiet xcodegen
+
+      # App Store Connect refuses a build number it already has for a version,
+      # so the number is the run's and the version its date.
+      - name: Archive
+        env:
+          REF: ${{ inputs.ref || github.head_ref }}
+        run: |
+          VERSION=$(date -u +%Y.%m.%d)
+          scripts/testflight/archive.sh source "$RUNNER_TEMP/SetecPhone.xcarchive" "$VERSION" "$GITHUB_RUN_NUMBER"
+          {
+            echo "- Commit: \`$(git -C source rev-parse HEAD)\`"
+            echo "- Ref: \`$REF\`"
+            echo "- Version: $VERSION, build $GITHUB_RUN_NUMBER"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # As a tar file, because an artifact loses file modes and symlinks.
+      - name: Pack
+        run: tar -czf SetecPhone.xcarchive.tar.gz -C "$RUNNER_TEMP" SetecPhone.xcarchive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: archive
+          path: SetecPhone.xcarchive.tar.gz
+          retention-days: 7
+
+  upload:
+    needs: archive
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    environment: testflight
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Pinned to commits: these run beside the key.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: archive
+          path: ${{ runner.temp }}
+
+      # No cache: the archive job runs branch code in the same cache scope and
+      # could leave a changed tailscale binary there.
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:gh-testflight
+          use-cache: 'false'
+
+      # SETEC_URL is a secret only so that the public log masks it.
+      - name: Sign and upload
+        env:
+          SETEC_URL: ${{ secrets.SETEC_URL }}
+        run: |
+          tar -xzf "$RUNNER_TEMP/SetecPhone.xcarchive.tar.gz" -C "$RUNNER_TEMP"
+          scripts/testflight/upload.sh "$RUNNER_TEMP/SetecPhone.xcarchive"

@@ -29,7 +29,7 @@ store, so the verdict is the last judgement on it.
    anything under `scripts/` or `tools/` that a check runs, the hooks or deny
    rules in `.claude/settings.json`, this file, or anything under `.github/`
    loosened. The environment `release` and its secrets are used by
-   `release.yml` only.
+   `release.yml` only, the environment `testflight` by `testflight.yml` only.
 7. **A secret, token, password, internal host name or real secret name is
    committed**, or logged. The repo, its Actions logs and its issues are public.
 8. **The change is a correctness bug you can name**: a code path that returns
