@@ -24,7 +24,12 @@ struct PhoneVersionRow: View {
             }
             Spacer()
             if isActive {
-                Text("Active").foregroundStyle(.tint)
+                // Not in the accent colour, which marks Activate as a button.
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark").accessibilityHidden(true)
+                    Text("Active")
+                }
+                .foregroundStyle(.secondary)
             } else {
                 activateButton
             }

@@ -44,9 +44,12 @@ struct PhoneSecretView: View {
                 store.selectedName = nil
             }
         }
-        .task {
-            asksToDelete = asksAtLaunch == "delete"
-            await access.loadIfNeeded()
+        .task { await access.loadIfNeeded() }
+        // A demo launch asks once the secret is there, as the menu does.
+        .onChange(of: secret != nil, initial: true) { _, isThere in
+            if isThere, asksAtLaunch == "delete" {
+                asksToDelete = true
+            }
         }
     }
 
