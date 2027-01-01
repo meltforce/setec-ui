@@ -73,6 +73,8 @@ struct PhoneRootView: View {
             }
         case let .newVersion(name):
             PhoneNewVersionSheet(name: name)
+        case let .editValue(name):
+            PhoneNewVersionSheet(name: name, edits: true)
         case let .copySecret(name):
             PhoneTransferSheet(name: name, removesSource: false, finished: showTransferred)
         case let .moveSecret(name):

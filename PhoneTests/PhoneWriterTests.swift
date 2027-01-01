@@ -42,6 +42,26 @@ final class PhoneWriterTests: XCTestCase {
         XCTAssertEqual(value, "\"--\"")
     }
 
+    func testAnUnchangedOrEmptyEditCannotBeSaved() {
+        XCTAssertFalse(PhoneWriter.canSave(edited: "old", from: "old"))
+        XCTAssertFalse(PhoneWriter.canSave(edited: "", from: "old"))
+        XCTAssertTrue(PhoneWriter.canSave(edited: "new", from: "old"))
+        XCTAssertTrue(PhoneWriter.canSave(edited: "new", from: nil), "the active value did not load")
+    }
+
+    func testASavedEditBecomesTheActiveVersion() async {
+        _ = await writer().create(name: "tests/edited", value: "old", activates: true)
+        let loaded = await store.currentValue()
+        XCTAssertEqual(loaded, "old")
+        let saved = await store.createVersion(name: "tests/edited", value: "older", activate: true)
+        XCTAssertTrue(saved)
+        let secret = store.secrets.first { $0.name == "tests/edited" }
+        XCTAssertEqual(secret?.versions, [1, 2])
+        XCTAssertEqual(secret?.activeVersion, 2)
+        let active = await store.currentValue()
+        XCTAssertEqual(active, "older")
+    }
+
     /// Nil and false are what keep a sheet open.
     func testAFailedWriteIsNotDoneAndSaysWhy() async {
         let offline = SecretStore(server: nil)

@@ -11,7 +11,7 @@ Product:
 - **Never persist a secret value**: no cache, `UserDefaults`, log line or crash
   report. Reveal auto-hides after 20 s; a copied value is cleared on a timer
   and marked `org.nspasteboard.ConcealedType`. Values are fetched only on
-  Reveal, Copy and Start from current.
+  Reveal, Copy, Start from current and the iPhone's Edit.
 - **Development runs against the production store.** A `put`, `activate` or
   `delete` from a Debug build changes a real secret; use a throwaway prefix.
 - **`make run` inherits the shell's `SETEC_SERVER`, which wins over the

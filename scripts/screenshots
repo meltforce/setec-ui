@@ -90,6 +90,7 @@ shot access-light light --demo --show apps/photos/api-key --open access
 shot settings-light light --demo --open settings
 shot new-secret-light light --demo --sheet new
 shot new-version-light light --demo --show infra/git-api-token --sheet version
+shot edit-light light --demo --show infra/git-api-token --sheet edit
 shot move-light light --demo --show apps/photos/api-key --sheet move
 shot activate-light light --demo --show infra/git-api-token --ask activate
 shot delete-light light --demo --show apps/photos/api-key --ask delete

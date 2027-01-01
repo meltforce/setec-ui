@@ -31,6 +31,7 @@ struct PhoneSecretView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
         .toolbar {
+            editItem
             moreMenu
             newVersionItem
         }
@@ -96,6 +97,14 @@ struct PhoneSecretView: View {
         .listRowInsets(.horizontal, 0)
     }
 
+    private var editItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Edit") { store.sheet = .editValue(name) }
+                .disabled(secret == nil || store.busy != nil)
+                .accessibilityIdentifier("phone.detail.edit")
+        }
+    }
+
     private var moreMenu: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
@@ -127,8 +136,9 @@ struct PhoneSecretView: View {
     private var newVersionItem: some ToolbarContent {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
-            Button("New Version", systemImage: "plus") { store.sheet = .newVersion(name) }
-                .labelStyle(.titleAndIcon)
+            // Without an icon: the bar would show that alone, and the plus of
+            // the list creates a secret.
+            Button("New Version") { store.sheet = .newVersion(name) }
                 .disabled(secret == nil || store.busy != nil)
                 .accessibilityIdentifier("phone.detail.newVersion")
         }

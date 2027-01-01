@@ -42,7 +42,7 @@ struct RootView: View {
             switch sheet {
             case .newSecret:
                 NewSecretSheet()
-            case let .newVersion(name):
+            case let .newVersion(name), let .editValue(name):
                 NewVersionSheet(name: name)
             case let .deleteSecret(name):
                 DeleteSecretSheet(name: name)

@@ -21,6 +21,11 @@ struct PhoneWriter {
         accepts(newName: name) && !value.isEmpty
     }
 
+    /// Saving the value an edit started from would add a duplicate.
+    static func canSave(edited value: String, from current: String?) -> Bool {
+        !value.isEmpty && value != current
+    }
+
     /// The name the secret got, or nil when it was not created.
     func create(name: String, value: String, activates: Bool) async -> String? {
         let target = SecretName.normalize(name)

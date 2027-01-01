@@ -97,12 +97,16 @@ struct PhoneNewSecretSheet: View {
     }
 }
 
+/// Stores another value under a name. An edit opens with the active value in
+/// the editor, readable, because that is what was asked for.
 struct PhoneNewVersionSheet: View {
     @Environment(SecretStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let name: String
+    var edits = false
     @State private var value = ""
     @State private var current: String?
+    @State private var isLoading = false
     @State private var activates = true
 
     private var secret: Secret? {
@@ -111,15 +115,21 @@ struct PhoneNewVersionSheet: View {
 
     var body: some View {
         PhoneSheet(
-            title: "New Version",
-            action: "Create",
-            canSubmit: secret != nil && !value.isEmpty,
-            hasInput: !value.isEmpty,
+            title: edits ? "Edit Value" : "New Version",
+            action: edits ? "Save" : "Create",
+            canSubmit: canSubmit,
+            hasInput: edits ? value != (current ?? "") : !value.isEmpty,
             submit: submit
         ) {
             Section {
-                Text(verbatim: name)
-                    .font(.callout.monospaced())
+                HStack {
+                    Text(verbatim: name)
+                        .font(.callout.monospaced())
+                    if isLoading {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
             }
             PhoneValueEntry(value: $value, generatedLength: max(32, current?.count ?? 0)) {
                 current = await store.currentValue()
@@ -134,11 +144,29 @@ struct PhoneNewVersionSheet: View {
                 }
             }
         }
+        // A demo launch opens the sheet before the list is there.
+        .task(id: secret != nil) { await loadForEdit() }
+    }
+
+    private var canSubmit: Bool {
+        guard secret != nil, !isLoading else { return false }
+        return edits ? PhoneWriter.canSave(edited: value, from: current) : !value.isEmpty
+    }
+
+    private func loadForEdit() async {
+        guard edits, secret != nil, current == nil, value.isEmpty else { return }
+        isLoading = true
+        current = await store.currentValue()
+        // What was typed meanwhile is newer.
+        if value.isEmpty, let current {
+            value = current
+        }
+        isLoading = false
     }
 
     private func explanation(_ secret: Secret) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !value.isEmpty, value == current {
+            if !edits, !value.isEmpty, value == current {
                 Text(verbatim: "Same value as v\(secret.activeVersion). This adds a duplicate.")
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("phone.sheet.duplicate")
@@ -231,6 +259,12 @@ struct PhoneTransferSheet: View {
 
 #Preview("New version") {
     PhoneNewVersionSheet(name: "apps/photos/api-key")
+        .environment(SecretStore.preview())
+        .environment(AppLock())
+}
+
+#Preview("Edit") {
+    PhoneNewVersionSheet(name: "apps/photos/api-key", edits: true)
         .environment(SecretStore.preview())
         .environment(AppLock())
 }
