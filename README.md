@@ -80,8 +80,8 @@ and answers 401 against this API.
 | `project.yml` | The project definition. `*.xcodeproj` is generated from it and never committed. |
 | `tools/` | `check-workflow.sh`, which parses every workflow `run:` block with `/bin/bash -n`. |
 | `docs/` | The two README screenshots, one per appearance. `<picture>` in the README picks by `prefers-color-scheme`. |
-| `scripts/` | `package.sh`, which builds the signed, notarized DMG. `make dmg`, `make notarize` and the release workflow all call it. |
-| `.github/workflows/` | `release.yml`, the only pipeline that runs on GitHub: a `v*` tag produces the DMG and the release page. |
+| `scripts/` | `setup`, `lint` and `test`, which the checks call; `codex-gate.sh`, the rule behind the check `codex`; `package.sh`, which builds the signed, notarized DMG for `make dmg`, `make notarize` and the release workflow. |
+| `.github/workflows/` | `ci.yml`, `claude-review.yml` and `codex-gate.yml`, the checks a pull request needs; `release.yml`, which builds and publishes the DMG. |
 
 ## What runs outside this checkout
 
@@ -94,11 +94,12 @@ and answers 401 against this API.
 - **The `tailscale` CLI**, run once per launch for the identity shown in the
   toolbar. Without it the toolbar says "Identity unknown" and nothing else
   changes.
-- **Xcode**, and `xcodegen`, `swiftformat`, `swiftlint`, `create-dmg` and the
-  optional `xcbeautify`, all of which `make` calls by name:
+- **Xcode**, and `xcodegen`, `create-dmg` and the optional `xcbeautify`, which
+  `make` calls by name. SwiftFormat and SwiftLint come pinned through
+  `scripts/setup`:
 
   ```bash
-  brew install xcodegen swiftformat swiftlint create-dmg xcbeautify
+  brew install xcodegen create-dmg xcbeautify
   ```
 
 `make install` copies a Release build to `/Applications/Setec UI.app` — the
@@ -114,31 +115,23 @@ make verify     # check plus the UI tests — run this before make install
 
 ## Releases
 
-Development happens on a Forgejo instance inside the tailnet, which is
-canonical; `github.com/meltforce/setec-ui` is a push mirror and carries the
-downloads.
-Nothing originates on the mirror — a branch, tag or commit that exists only on
-GitHub is removed by the next `git push --mirror` (homelab `STANDARDS.md`
-§ *Git & repos*).
-
 **Versions are dates**, `YYYY.MM.DD`, tagged with a leading `v`. A second
 release on the same day adds a fourth component, `2026.09.21.2`: the app keeps
 `2026.09.21` as its version — `CFBundleShortVersionString` takes three
 integers and no more — and carries the counter as its build number.
 
-A release is a tag pushed to Forgejo:
+A release is a run of `.github/workflows/release.yml` on `main`:
 
 ```bash
-git tag -a v2026.09.21 -m "Setec UI 2026.09.21"
-git push origin v2026.09.21
+gh workflow run release.yml -f version=2026.09.21 -f publish=true
 ```
 
-The tag reaches GitHub with the next mirror sync and starts
-`.github/workflows/release.yml` on a macOS runner: build both architectures,
-sign with the Developer ID of the team `project.yml` names, notarize, staple, package as a
-DMG, publish the release page with the SHA-256. The tag is what sets the
-version for that build, so `project.yml` does not have to be bumped first — the
-value there is what a local build carries.
+It builds both architectures on a macOS runner, signs with the Developer ID of
+the team `project.yml` names, notarizes, staples, packages a DMG, creates the
+tag and the release page with the SHA-256, and updates the Homebrew cask. The
+input sets the version for that build, so `project.yml` does not have to be
+bumped first — the value there is what a local build carries. Pushing a tag
+starts nothing: the signing credentials are available to runs on `main` only.
 
 Every release page carries the DMG as its asset, the checksum and the
 Gatekeeper assessment to compare it against; `releases/latest` always points at
@@ -148,9 +141,14 @@ The same DMG is built locally by `make dmg` (signed) and `make notarize`
 (signed, notarized and stapled — needs a notarytool keychain profile named
 `notary`). Both run `scripts/package.sh`, which is what the workflow runs.
 
-To exercise the pipeline without publishing anything, dispatch the workflow by
-hand: it builds and signs, leaves the DMG as a run artifact and creates no
-release.
+Without `publish=true` the workflow builds and signs, leaves the DMG as a run
+artifact and creates no release.
+
+## Contributing
+
+Work happens on GitHub through pull requests. One merges into `main` once
+`test`, `lint`, `review` (Claude) and `codex` (a clean Codex review of the head
+commit) are green; [`REVIEW.md`](REVIEW.md) holds the rules both reviews use.
 
 ## Documents
 
