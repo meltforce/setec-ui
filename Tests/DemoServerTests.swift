@@ -73,4 +73,52 @@ final class DemoServerTests: XCTestCase {
         XCTAssertEqual(DemoLaunch(arguments: ["app", "--demo", "--show", "a/b"])?.show, "a/b")
         XCTAssertNotNil(DemoLaunch(arguments: ["app", "--demo", "--show"]))
     }
+
+    func testTheDemoFlagsNameAScreen() throws {
+        let plain = try XCTUnwrap(DemoLaunch(arguments: ["app", "--demo"]))
+        XCTAssertFalse(plain.reveal || plain.locked || plain.unconfigured)
+        XCTAssertNil(plain.open)
+        let demo = try XCTUnwrap(DemoLaunch(arguments: ["app", "--demo", "--open", "settings", "--reveal", "--locked"]))
+        XCTAssertEqual(demo.open, "settings")
+        XCTAssertTrue(demo.reveal && demo.locked)
+    }
+
+    /// A value that arrives after its screen was left is not kept.
+    func testAValueOfADeselectedSecretIsDropped() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        let reveal = Task { await store.reveal() }
+        while !store.isFetchingValue {
+            await Task.yield()
+        }
+        store.selectedName = nil
+        await reveal.value
+        XCTAssertNil(store.revealed)
+        XCTAssertNil(store.hidesAt)
+    }
+
+    func testTheCountdownsFollowTheLifetimes() async throws {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        await store.reveal()
+        XCTAssertEqual(try XCTUnwrap(store.hidesAt).timeIntervalSinceNow, 20, accuracy: 2)
+        store.hide()
+        XCTAssertNil(store.hidesAt)
+        await store.copyActiveValue()
+        XCTAssertEqual(try XCTUnwrap(store.pasteboardClearsAt).timeIntervalSinceNow, 45, accuracy: 2)
+    }
+
+    func testAnAnswerOfAForgottenServerIsDropped() async {
+        let store = SecretStore.demo()
+        let refresh = Task { await store.refresh() }
+        while store.loading != .loading {
+            await Task.yield()
+        }
+        store.forgetServer()
+        await refresh.value
+        XCTAssertEqual(store.loading, .unconfigured)
+        XCTAssertTrue(store.secrets.isEmpty)
+    }
 }

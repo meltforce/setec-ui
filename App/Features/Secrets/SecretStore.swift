@@ -73,6 +73,10 @@ final class SecretStore {
     private(set) var revealed: Revealed?
     private(set) var isFetchingValue = false
     private(set) var copyConfirmed = false
+    /// When the revealed value hides and when the copied one leaves the
+    /// pasteboard. The iPhone counts both down.
+    private(set) var hidesAt: Date?
+    private(set) var pasteboardClearsAt: Date?
     private(set) var busy: String?
 
     /// The left half of the detail status bar: the last call this window made.
@@ -166,14 +170,18 @@ final class SecretStore {
         }
         loading = .loading
         lastCall = "POST /api/list"
+        let asked = server
         do {
             let infos = try await connected().list()
+            // An answer of a server that was replaced meanwhile is not this one's list.
+            guard server == asked else { return }
             adopt(infos.map(Secret.init))
             loading = .loaded
             lastSynced = .now
             problem = nil
             Log.app.notice("list returned \(infos.count) secrets")
         } catch {
+            guard server == asked else { return }
             loading = .failed(message(for: error))
             Log.app.error("list failed: \(String(describing: error), privacy: .public)")
         }
@@ -197,6 +205,8 @@ final class SecretStore {
         lastCall = "POST /api/get {\"Name\":\"\(secret.name)\"}"
         do {
             let value = try await connected().get(name: secret.name)
+            // The selection moved on while the value was on its way.
+            guard selectedName == secret.name else { return }
             revealed = Revealed(name: secret.name, version: value.version, value: value.value)
             problem = nil
             scheduleHide()
@@ -208,20 +218,21 @@ final class SecretStore {
     func hide() {
         hideTask?.cancel()
         hideTask = nil
+        hidesAt = nil
         revealed = nil
     }
 
     private func scheduleHide() {
         hideTask?.cancel()
+        hidesAt = Date.now + SecretStore.revealLifetime / .seconds(1)
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: SecretStore.revealLifetime)
             guard !Task.isCancelled else { return }
+            self?.hidesAt = nil
             self?.revealed = nil
         }
     }
 
-    /// The remaining lifetime of the revealed value is not counted down in the
-    /// UI; the footer states the rule instead, which is what the design shows.
     func copyActiveValue() async {
         guard let secret = selected, !isFetchingValue else { return }
         isFetchingValue = true
@@ -263,9 +274,11 @@ final class SecretStore {
 
     private func schedulePasteboardClear(_ change: Int) {
         pasteboardTask?.cancel()
-        pasteboardTask = Task {
+        pasteboardClearsAt = Date.now + SecretPasteboard.lifetime / .seconds(1)
+        pasteboardTask = Task { [weak self] in
             try? await Task.sleep(for: SecretPasteboard.lifetime)
             guard !Task.isCancelled else { return }
+            self?.pasteboardClearsAt = nil
             SecretPasteboard.clear(ifChangeCountIs: change)
         }
     }

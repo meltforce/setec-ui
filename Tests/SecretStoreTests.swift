@@ -26,6 +26,20 @@ final class SecretStoreTests: XCTestCase {
         XCTAssertEqual(store.listTitle, "apps/")
     }
 
+    func testEveryScopeListsItsSecrets() {
+        let store = store()
+        XCTAssertEqual(store.secrets(in: .all).count, 6)
+        XCTAssertEqual(store.secrets(in: .ungrouped).map(\.name), ["standalone-token"])
+        XCTAssertEqual(store.secrets(in: .filter(.latestNotActive)).map(\.name), ["infra/git-api-token"])
+    }
+
+    func testMatchingSearchesEverySecretAndIgnoresABlankText() {
+        let store = store()
+        XCTAssertNil(store.matching("  "))
+        XCTAssertEqual(store.matching("PHOTOS")?.count, 2)
+        XCTAssertEqual(store.matching("nothing-like-it"), [])
+    }
+
     func testAFilterReplacesTheGroupSelection() {
         let store = store()
         store.scope = .group("apps")
