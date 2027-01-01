@@ -1,0 +1,78 @@
+import LocalAuthentication
+import XCTest
+@testable import SetecPhone
+
+/// The demo server is one per process, so every test writes names of its own.
+@MainActor
+final class PhoneWriterTests: XCTestCase {
+    private var store: SecretStore!
+
+    override func setUp() async throws {
+        store = .demo()
+        await store.refresh()
+    }
+
+    private func writer(refuses: Bool = false, store other: SecretStore? = nil) -> PhoneWriter {
+        let lock = AppLock(isEnabled: false) { _ in
+            if refuses {
+                throw LAError(.userCancel)
+            }
+        }
+        return PhoneWriter(store: other ?? store, lock: lock)
+    }
+
+    func testOnlyAFreeWellFormedNameWithAValueCanBeCreated() {
+        let writer = writer()
+        XCTAssertTrue(writer.canCreate(name: "tests/free", value: "x"))
+        XCTAssertFalse(writer.canCreate(name: "tests/free", value: ""))
+        XCTAssertFalse(writer.canCreate(name: "apps/photos/api-key", value: "x"), "taken")
+        XCTAssertFalse(writer.canCreate(name: "Not Valid", value: "x"))
+        XCTAssertFalse(writer.canCreate(name: "", value: "x"))
+    }
+
+    func testTheActiveVersionOffersNoChange() {
+        let secret = Secret(name: "a/b", versions: [1, 2, 3], activeVersion: 2)
+        XCTAssertEqual(secret.versions.filter { PhoneWriter.offersChange(of: $0, in: secret) }, [1, 3])
+    }
+
+    func testCreatingAnswersWithTheNormalizedName() async {
+        let created = await writer().create(name: " /tests/created ", value: "\"--\"", activates: true)
+        XCTAssertEqual(created, "tests/created")
+        let value = await store.currentValue()
+        XCTAssertEqual(value, "\"--\"")
+    }
+
+    /// Nil and false are what keep a sheet open.
+    func testAFailedWriteIsNotDoneAndSaysWhy() async {
+        let offline = SecretStore(server: nil)
+        let writer = writer(store: offline)
+        let created = await writer.create(name: "tests/failed", value: "x", activates: true)
+        XCTAssertNil(created)
+        XCTAssertNotNil(offline.problem)
+        let copied = await writer.transfer("a/b", to: "a/c", removesSource: false)
+        XCTAssertNil(copied)
+    }
+
+    func testARefusedFaceIDMovesAndDeletesNothing() async {
+        let name = "infra/host-api-token"
+        let writer = writer(refuses: true)
+        let moved = await writer.transfer(name, to: "tests/moved", removesSource: true)
+        XCTAssertNil(moved)
+        let deleted = await writer.delete(name)
+        XCTAssertFalse(deleted)
+        await store.refresh()
+        XCTAssertTrue(store.existingNames.contains(name))
+        XCTAssertFalse(store.existingNames.contains("tests/moved"))
+    }
+
+    func testAMoveAndADeletionAfterFaceID() async {
+        let writer = writer()
+        _ = await writer.create(name: "tests/source", value: "x", activates: true)
+        let moved = await writer.transfer("tests/source", to: "tests/target", removesSource: true)
+        XCTAssertEqual(moved, "tests/target")
+        XCTAssertFalse(store.existingNames.contains("tests/source"))
+        let deleted = await writer.delete("tests/target")
+        XCTAssertTrue(deleted)
+        XCTAssertFalse(store.existingNames.contains("tests/target"))
+    }
+}

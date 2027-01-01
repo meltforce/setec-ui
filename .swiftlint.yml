@@ -2,6 +2,7 @@ included:
   - App
   - Phone
   - Services
+  - PhoneTests
   - Tests
   - UITests
 excluded:

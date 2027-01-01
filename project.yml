@@ -131,6 +131,19 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Setec UI.app/Contents/MacOS/Setec UI"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  # Runs in the simulator, from scripts/screenshots.
+  SetecPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PhoneTests
+    dependencies:
+      - target: SetecPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.meltforce.setec-ui.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+
   SetecUIUITests:
     type: bundle.ui-testing
     platform: macOS
@@ -164,7 +177,14 @@ schemes:
     build:
       targets:
         SetecPhone: all
+        SetecPhoneTests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      commandLineArguments:
+        "--demo": true
+      targets:
+        - SetecPhoneTests
     archive:
       config: Release

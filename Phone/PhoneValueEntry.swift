@@ -64,8 +64,15 @@ struct PhoneValueEntry: View {
                     .monospacedDigit()
             }
         }
+        // Never an empty field: the first character typed would be masked and
+        // take the editor away.
         .onChange(of: lock.coversContent) {
-            isMasked = true
+            isMasked = !value.isEmpty
+        }
+        .onChange(of: value.isEmpty) { _, isEmpty in
+            if isEmpty {
+                isMasked = false
+            }
         }
     }
 
@@ -84,24 +91,8 @@ private struct SecretTextView: UIViewRepresentable {
     let identifier: String
 
     func makeUIView(context: Context) -> UITextView {
-        let view = NoCopyTextView()
+        let view = UncopiedTextView.forSecrets()
         view.delegate = context.coordinator
-        view.font = UIFontMetrics(forTextStyle: .callout)
-            .scaledFont(for: .monospacedSystemFont(ofSize: 16, weight: .regular))
-        view.adjustsFontForContentSizeCategory = true
-        view.backgroundColor = .clear
-        view.isScrollEnabled = false
-        view.textContainerInset = .zero
-        view.textContainer.lineFragmentPadding = 0
-        view.autocapitalizationType = .none
-        view.autocorrectionType = .no
-        view.spellCheckingType = .no
-        view.smartQuotesType = .no
-        view.smartDashesType = .no
-        view.smartInsertDeleteType = .no
-        view.inlinePredictionType = .no
-        view.writingToolsBehavior = .none
-        view.textDragInteraction?.isEnabled = false
         view.accessibilityLabel = String(localized: "Value")
         view.accessibilityIdentifier = identifier
         return view
@@ -135,14 +126,36 @@ private struct SecretTextView: UIViewRepresentable {
             text.wrappedValue = view.text
         }
     }
+}
 
-    private final class NoCopyTextView: UITextView {
-        override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-            let harmless = [
-                #selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:)),
-            ]
-            return harmless.contains(action) && super.canPerformAction(action, withSender: sender)
-        }
+/// Apart from the view above, so that a test can build it.
+final class UncopiedTextView: UITextView {
+    static func forSecrets() -> UncopiedTextView {
+        let view = UncopiedTextView()
+        view.font = UIFontMetrics(forTextStyle: .callout)
+            .scaledFont(for: .monospacedSystemFont(ofSize: 16, weight: .regular))
+        view.adjustsFontForContentSizeCategory = true
+        view.backgroundColor = .clear
+        view.isScrollEnabled = false
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.autocapitalizationType = .none
+        view.autocorrectionType = .no
+        view.spellCheckingType = .no
+        view.smartQuotesType = .no
+        view.smartDashesType = .no
+        view.smartInsertDeleteType = .no
+        view.inlinePredictionType = .no
+        view.writingToolsBehavior = .none
+        view.textDragInteraction?.isEnabled = false
+        return view
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        let harmless = [
+            #selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:)),
+        ]
+        return harmless.contains(action) && super.canPerformAction(action, withSender: sender)
     }
 }
 

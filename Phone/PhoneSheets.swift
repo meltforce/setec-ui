@@ -56,6 +56,7 @@ private struct PhoneSheet<Content: View>: View {
 
 struct PhoneNewSecretSheet: View {
     @Environment(SecretStore.self) private var store
+    @Environment(AppLock.self) private var lock
     let created: (String) -> Void
     @State private var name: String
     @State private var value = ""
@@ -70,7 +71,7 @@ struct PhoneNewSecretSheet: View {
         PhoneSheet(
             title: "New Secret",
             action: "Create",
-            canSubmit: SecretName.verdict(for: name, existing: store.existingNames).isAcceptable && !value.isEmpty,
+            canSubmit: writer.canCreate(name: name, value: value),
             hasInput: !value.isEmpty,
             submit: submit
         ) {
@@ -86,10 +87,13 @@ struct PhoneNewSecretSheet: View {
     }
 
     private func submit() async {
-        let target = SecretName.normalize(name)
-        if await store.createSecret(name: target, value: value, activate: activates) {
-            created(target)
+        if let new = await writer.create(name: name, value: value, activates: activates) {
+            created(new)
         }
+    }
+
+    private var writer: PhoneWriter {
+        PhoneWriter(store: store, lock: lock)
     }
 }
 
@@ -180,7 +184,7 @@ struct PhoneTransferSheet: View {
         PhoneSheet(
             title: removesSource ? "Move Secret" : "Copy Secret",
             action: removesSource ? "Move" : "Copy",
-            canSubmit: SecretName.verdict(for: target, existing: store.existingNames).isAcceptable,
+            canSubmit: writer.accepts(newName: target),
             hasInput: false,
             submit: submit
         ) {
@@ -209,13 +213,13 @@ struct PhoneTransferSheet: View {
     }
 
     private func submit() async {
-        let destination = SecretName.normalize(target)
-        if removesSource {
-            guard await lock.confirm("Move \(name) to \(destination)") else { return }
+        if let new = await writer.transfer(name, to: target, removesSource: removesSource) {
+            finished(new)
         }
-        if await store.copySecret(name: name, to: destination, removingSource: removesSource) {
-            finished(destination)
-        }
+    }
+
+    private var writer: PhoneWriter {
+        PhoneWriter(store: store, lock: lock)
     }
 }
 

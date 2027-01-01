@@ -138,12 +138,8 @@ struct PhoneSecretView: View {
     }
 
     private func deleteSecret() async {
-        guard await lock.confirm("Delete \(name)") else { return }
-        if await store.deleteSecret(name: name) {
+        if await PhoneWriter(store: store, lock: lock).delete(name) {
             dismiss()
-        } else {
-            // The store let go of it, and this screen still shows it.
-            store.selectedName = name
         }
     }
 

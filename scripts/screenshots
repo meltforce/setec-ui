@@ -3,6 +3,9 @@
 # screen to .build/screenshots. Needs Xcode with an iOS simulator runtime; the
 # job `screenshots` in ci.yml keeps the result as an artifact.
 #
+# The iPhone's unit tests run first, in the same simulator: their code needs
+# UIKit, which the check `test` on the Mac does not have.
+#
 # It drives the simulator with simctl and launch arguments, without XCUITest.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,7 +40,7 @@ xcrun simctl boot "$udid" 2>/dev/null || true # already booted on a seat Mac
 step "build"
 xcodegen generate --quiet
 log=.build/screenshots-build.log
-if ! xcodebuild build -project SetecUI.xcodeproj -scheme SetecPhone -configuration Debug \
+if ! xcodebuild build-for-testing -project SetecUI.xcodeproj -scheme SetecPhone -configuration Debug \
   -derivedDataPath .build -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" \
   CODE_SIGNING_ALLOWED=NO >"$log" 2>&1; then
   cat "$log"
@@ -46,6 +49,14 @@ fi
 
 step "wait for the simulator"
 xcrun simctl bootstatus "$udid" -b
+
+step "unit tests"
+log=.build/screenshots-test.log
+xcodebuild test-without-building -project SetecUI.xcodeproj -scheme SetecPhone -configuration Debug \
+  -derivedDataPath .build -destination "id=$udid" >"$log" 2>&1 || { cat "$log"; exit 1; }
+# xcodebuild also succeeds when it ran no test.
+grep -E 'Executed [1-9][0-9]* tests?, with 0 failures' "$log" | tail -1 || { tail -50 "$log"; exit 1; }
+
 xcrun simctl install "$udid" .build/Build/Products/Debug-iphonesimulator/SetecPhone.app
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
 

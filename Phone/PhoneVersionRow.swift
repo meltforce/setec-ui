@@ -12,7 +12,7 @@ struct PhoneVersionRow: View {
     @State private var asksToDelete = false
 
     private var isActive: Bool {
-        version == secret.activeVersion
+        !PhoneWriter.offersChange(of: version, in: secret)
     }
 
     var body: some View {

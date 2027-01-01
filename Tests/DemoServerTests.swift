@@ -111,6 +111,18 @@ final class DemoServerTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(store.pasteboardClearsAt).timeIntervalSinceNow, 45, accuracy: 2)
     }
 
+    func testActivatingAnotherVersionHidesTheRevealedValue() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "ops/grafana-admin"
+        await store.reveal()
+        await store.refresh()
+        XCTAssertNotNil(store.revealed, "a reload alone keeps it")
+        let created = await store.createVersion(name: "ops/grafana-admin", value: "next", activate: true)
+        XCTAssertTrue(created)
+        XCTAssertNil(store.revealed)
+    }
+
     func testARevealedValueHidesByItself() async {
         let store = SecretStore.demo()
         await store.refresh()
