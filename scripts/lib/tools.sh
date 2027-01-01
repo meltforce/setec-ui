@@ -11,8 +11,15 @@ SWIFTFORMAT_VERSION=0.64.8
 SWIFTLINT_VERSION=0.65.1
 TOOLS_DIR="$PWD/.tools"
 
+# The Linux archive holds two builds. `swiftlint` needs the sourcekitd of an
+# installed Swift toolchain and aborts without one; the static build runs alone
+# and skips the rules that need it (`statement_position`), which the check on
+# macOS still applies.
+SWIFTLINT_BINARY=swiftlint-static
+
 case "$(uname -s)-$(uname -m)" in
   Darwin-*)
+    SWIFTLINT_BINARY='swiftlint*'
     SWIFTFORMAT_ASSET=swiftformat.zip
     SWIFTFORMAT_SHA256=0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b
     SWIFTLINT_ASSET=portable_swiftlint.zip

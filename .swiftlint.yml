@@ -1,5 +1,6 @@
 included:
   - App
+  - Phone
   - Services
   - Tests
   - UITests

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// Writing a secret to the pasteboard, with the two properties the design
@@ -41,3 +42,30 @@ extension SecretPasteboard {
         pasteboard.setString(text, forType: .string)
     }
 }
+#else
+import UIKit
+import UniformTypeIdentifiers
+
+/// The same promise on the iPhone. The system drops the item by itself when it
+/// expires, also while the app is suspended and the timer behind
+/// `clear(ifChangeCountIs:)` does not run; `localOnly` keeps it off Handoff.
+enum SecretPasteboard {
+    static let concealedType = "org.nspasteboard.ConcealedType"
+    static let lifetime: Duration = .seconds(45)
+
+    @discardableResult
+    static func copy(_ value: String) -> Int {
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: value, concealedType: ""]],
+            options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(45)]
+        )
+        return UIPasteboard.general.changeCount
+    }
+
+    static func clear(ifChangeCountIs count: Int) {
+        guard UIPasteboard.general.changeCount == count else { return }
+        UIPasteboard.general.items = []
+        Log.app.debug("pasteboard cleared")
+    }
+}
+#endif
