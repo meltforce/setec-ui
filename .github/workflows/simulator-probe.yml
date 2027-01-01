@@ -1,0 +1,45 @@
+# Temporary: does an iOS simulator start on the runner xcode-27 at all?
+name: simulator-probe
+on:
+  push:
+    branches: ['claude/project-thread-40on2w']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - name: Inventory
+        timeout-minutes: 5
+        run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize; df -h / | tail -1
+          ls -d /Applications/Xcode*; xcode-select -p; xcodebuild -version; command -v xcodegen || true
+          xcodebuild -showsdks | grep -i ios
+          time xcrun simctl list runtimes
+          time xcrun simctl list devices available
+      - name: Boot
+        timeout-minutes: 12
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          c = [(k, x["name"], x["udid"]) for k, v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")]
+          print(sorted(c)[-1][2])')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          time xcrun simctl boot "$udid"
+          time xcrun simctl bootstatus "$udid" -d
+      - name: Screenshot
+        timeout-minutes: 5
+        run: |
+          mkdir -p shots
+          time xcrun simctl io "$UDID" screenshot shots/home.png
+          time xcrun simctl launch "$UDID" com.apple.Preferences
+          sleep 8
+          time xcrun simctl io "$UDID" screenshot shots/settings.png
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: probe
+          path: shots
+          if-no-files-found: warn
