@@ -33,7 +33,6 @@ struct PhoneSecretView: View {
         .toolbar {
             editItem
             moreMenu
-            newVersionItem
         }
         .onAppear {
             store.dismissProblem()
@@ -108,6 +107,9 @@ struct PhoneSecretView: View {
     private var moreMenu: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                // No plus here: on the list it creates a secret.
+                Button("New Version…", systemImage: "square.stack") { store.sheet = .newVersion(name) }
+                    .accessibilityIdentifier("phone.detail.newVersion")
                 Button("Copy To…", systemImage: "doc.on.doc") { store.sheet = .copySecret(name) }
                     .accessibilityIdentifier("phone.detail.copyTo")
                 Button("Move To…", systemImage: "arrow.right") { store.sheet = .moveSecret(name) }
@@ -129,18 +131,6 @@ struct PhoneSecretView: View {
             } message: {
                 Text(verbatim: deletionWarning)
             }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var newVersionItem: some ToolbarContent {
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            // Without an icon: the bar would show that alone, and the plus of
-            // the list creates a secret.
-            Button("New Version") { store.sheet = .newVersion(name) }
-                .disabled(secret == nil || store.busy != nil)
-                .accessibilityIdentifier("phone.detail.newVersion")
         }
     }
 
