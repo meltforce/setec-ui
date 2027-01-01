@@ -1,6 +1,7 @@
-# Required check `review`: a Claude review with fresh context, read-only
-# tools and a different model than the author session. The rules come from
-# REVIEW.md on main, so a PR cannot change the rules it is judged by.
+# Required check `review`: a Claude review with fresh context and read-only
+# tools. It may be the author session's model; the check `codex` is the review
+# by a different one. The rules come from REVIEW.md on main, so a PR cannot
+# change the rules it is judged by.
 # The verdict colours the check; a plain-language summary goes to the PR.
 # After three request_changes rounds the PR gets `needs-human` and Claude
 # no longer runs on it.
@@ -104,7 +105,8 @@ jobs:
             ${{ steps.prtext.outputs.text }}
             </pr_text>
           claude_args: |
-            --model ${{ vars.REVIEW_MODEL || 'claude-sonnet-5-5' }}
+            --model ${{ vars.REVIEW_MODEL || 'claude-opus-5-6' }}
+            --effort high
             --permission-mode default
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --disallowedTools "Edit,Write,MultiEdit,NotebookEdit"
