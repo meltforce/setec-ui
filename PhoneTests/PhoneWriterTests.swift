@@ -13,11 +13,11 @@ final class PhoneWriterTests: XCTestCase {
     }
 
     private func writer(refuses: Bool = false, store other: SecretStore? = nil) -> PhoneWriter {
-        let lock = AppLock(isEnabled: false) { _ in
+        let lock = AppLock(isEnabled: false, authenticate: { _ in
             if refuses {
                 throw LAError(.userCancel)
             }
-        }
+        })
         return PhoneWriter(store: other ?? store, lock: lock)
     }
 
