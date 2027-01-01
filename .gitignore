@@ -8,6 +8,7 @@ Resources/App.entitlements
 
 # Build products and the agent's screenshots
 .build/
+.tools/
 .agent/
 DerivedData/
 

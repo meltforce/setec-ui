@@ -38,11 +38,10 @@ build: project ## Build $(CONFIG) into .build
 	set -o pipefail; $(XCODEBUILD) build $(PIPE)
 
 format: ## Format Swift sources in place
-	swiftformat App Services Tests UITests
+	scripts/lint --fix
 
-lint: ## swiftformat --lint and swiftlint, no changes
-	swiftformat App Services Tests UITests --lint
-	swiftlint lint --quiet
+lint: ## The required check `lint`: pinned SwiftFormat and SwiftLint, workflows, Codex gate
+	scripts/lint
 
 # The app has no built-in server, so the UI bundle hands the shell's
 # SETEC_SERVER to the app it launches. xcodebuild passes a variable to the test
@@ -62,7 +61,7 @@ test-unit: project ## Unit tests only, without the UI bundle
 workflows: ## Syntax-check the workflow shell blocks against bash 3.2
 	./tools/check-workflow.sh
 
-check: lint workflows build test-unit ## lint, build, unit tests — the gate for a change
+check: lint build test-unit ## lint, build, unit tests — the gate for a change
 	@echo "check: green for $(APP_NAME) ($(CONFIG))"
 
 verify: lint build test ## check plus the UI tests — the gate before install and release

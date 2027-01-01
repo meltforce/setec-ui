@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Required check `lint`: formatting, SwiftLint, the workflow shell blocks and
+# the test of the Codex gate. Runs on macOS and, apart from the bash 3.2 the
+# workflow check is about, on Linux.
+#
+#   scripts/lint          check
+#   scripts/lint --fix    format the sources in place
+set -euo pipefail
+# shellcheck source=scripts/lib/tools.sh
+source "$(dirname "$0")/lib/tools.sh"
+scripts/setup
+
+sources=(App Services Tests UITests)
+if [ "${1:-}" = --fix ]; then
+  exec "$SWIFTFORMAT" "${sources[@]}"
+fi
+
+step "SwiftFormat $SWIFTFORMAT_VERSION"
+"$SWIFTFORMAT" "${sources[@]}" --lint
+
+step "SwiftLint $SWIFTLINT_VERSION"
+"$SWIFTLINT" lint --quiet
+
+step "workflow shell blocks"
+tools/check-workflow.sh
+
+step "Codex gate"
+scripts/codex-gate_test.sh
+
+echo
+echo "lint ok"

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Required check `test`: builds the app and runs the unit tests. Needs Xcode;
+# a session on Linux reads the result from the check on its PR.
+#
+# The UI tests are not part of it: they need a setec server (Makefile, `test`).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ "$(uname -s)" != Darwin ]; then
+  echo "scripts/test needs macOS; NOT RUN here. The check 'test' on the PR runs it." >&2
+  exit 1
+fi
+
+# The runner holds no Apple Development certificate, so the test host is signed
+# ad hoc there.
+signing=()
+if [ "${CI:-}" = true ]; then
+  signing=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=)
+fi
+
+xcodegen generate --quiet
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+status=0
+env -u SETEC_SERVER xcodebuild test -project SetecUI.xcodeproj -scheme SetecUI \
+  -configuration Debug -derivedDataPath .build -destination 'platform=macOS,arch=arm64' \
+  -only-testing:SetecUITests ${signing[@]+"${signing[@]}"} >"$log" 2>&1 || status=$?
+if [ "$status" -ne 0 ]; then
+  cat "$log"
+  exit "$status"
+fi
+# xcodebuild also succeeds when it ran no test.
+if ! grep -qE 'Executed [1-9][0-9]* tests?, with 0 failures' "$log"; then
+  tail -50 "$log"
+  echo "xcodebuild reported success without running a test" >&2
+  exit 1
+fi
+grep -E '^\s*Executed [0-9]+ tests?' "$log" | tail -1

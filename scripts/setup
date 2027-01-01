@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Installs the pinned SwiftFormat and SwiftLint into .tools/ and nothing else.
+# Runs from the SessionStart hook in .claude/settings.json and from
+# scripts/lint; returns at once when both are in place.
+set -euo pipefail
+# shellcheck source=scripts/lib/tools.sh
+source "$(dirname "$0")/lib/tools.sh"
+
+# fetch <url> <sha256> <name pattern in the archive> <target>
+fetch() {
+  [ -x "$4" ] && return 0
+  echo "setup: installing $(basename "$4")" >&2
+  local work
+  work=$(mktemp -d)
+  curl -fsSL --retry 3 -o "$work/asset.zip" "$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    echo "$2  $work/asset.zip" | sha256sum -c - >/dev/null
+  else
+    echo "$2  $work/asset.zip" | shasum -a 256 -c - >/dev/null
+  fi
+  unzip -q "$work/asset.zip" -d "$work/out"
+  mkdir -p "$TOOLS_DIR"
+  local found
+  found=$(find "$work/out" -type f -name "$3" | head -1)
+  [ -n "$found" ] || { echo "setup: no $3 in $1" >&2; rm -rf "$work"; return 1; }
+  chmod +x "$found"
+  mv "$found" "$4"
+  rm -rf "$work"
+}
+
+fetch "https://github.com/nicklockwood/SwiftFormat/releases/download/$SWIFTFORMAT_VERSION/$SWIFTFORMAT_ASSET" \
+  "$SWIFTFORMAT_SHA256" 'swiftformat*' "$SWIFTFORMAT"
+fetch "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/$SWIFTLINT_ASSET" \
+  "$SWIFTLINT_SHA256" 'swiftlint*' "$SWIFTLINT"
