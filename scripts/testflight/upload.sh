@@ -3,8 +3,10 @@
 # uploads it to TestFlight. Holds the App Store Connect key, so it runs no code
 # from the archive's commit (testflight.yml, job upload).
 #
-#   SETEC_URL=https://… scripts/testflight/upload.sh <.xcarchive>
+#   SETEC_URL=https://… SETEC_KEY_PREFIX=… scripts/testflight/upload.sh <.xcarchive>
 #
+# The prefix is the setec folder that holds the three parts of the key. It is a
+# secret of the environment, because this public repo names no real entry.
 # The key comes from setec, over the tailnet, and exists only while this runs.
 # The first export stays local and is checked; only then does the second upload.
 set -euo pipefail
@@ -16,6 +18,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 here="$(cd "$(dirname "$0")" && pwd)"
 archive=$1
 team=R43S29F4G5
+: "${SETEC_URL:?}" "${SETEC_KEY_PREFIX:?}"
 
 umask 077
 work="$(mktemp -d)"
@@ -25,16 +28,16 @@ trap 'rm -rf -- "$work"' EXIT
 secret() {
   curl -fsS --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors \
     -H 'Sec-X-Tailscale-No-Browsers: setec' -H 'Content-Type: application/json' \
-    -d "{\"Name\":\"$1\"}" "$SETEC_URL/api/get" | jq -er .Value | base64 --decode
+    -d "{\"Name\":\"$SETEC_KEY_PREFIX/$1\"}" "$SETEC_URL/api/get" | jq -er .Value | base64 --decode
 }
 
-key_id="$(secret appstore/api-key-id)"
+key_id="$(secret api-key-id)"
 echo "::add-mask::$key_id"
-issuer="$(secret appstore/api-issuer-id)"
+issuer="$(secret api-issuer-id)"
 echo "::add-mask::$issuer"
-secret appstore/api-key-p8 >"$work/key.p8"
+secret api-key-p8 >"$work/key.p8"
 if ! grep -q 'BEGIN PRIVATE KEY' "$work/key.p8"; then
-  echo "appstore/api-key-p8 is not a .p8 key" >&2
+  echo "api-key-p8 is not a .p8 key" >&2
   exit 1
 fi
 

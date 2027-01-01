@@ -106,10 +106,11 @@ jobs:
           tags: tag:gh-testflight
           use-cache: 'false'
 
-      # SETEC_URL is a secret only so that the public log masks it.
+      # Both are secrets only so that the public log masks them.
       - name: Sign and upload
         env:
           SETEC_URL: ${{ secrets.SETEC_URL }}
+          SETEC_KEY_PREFIX: ${{ secrets.SETEC_KEY_PREFIX }}
         run: |
           tar -xzf "$RUNNER_TEMP/SetecPhone.xcarchive.tar.gz" -C "$RUNNER_TEMP"
           scripts/testflight/upload.sh "$RUNNER_TEMP/SetecPhone.xcarchive"
