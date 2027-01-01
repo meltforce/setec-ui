@@ -44,10 +44,11 @@ SwiftUI:
 
 Release:
 
-- **A release is a tag on Forgejo; the DMG is built on GitHub**
-  (`.github/workflows/release.yml`), the mirror. Nothing may originate on
-  GitHub. `README.md` § *Releases* has the tag form.
-- `/bin/bash` on the GitHub runner is 3.2; `make check` runs
+- **A release is a run of `release.yml` on `main`**, started by hand; it creates
+  the tag. The Apple credentials are secrets of the environment `release`, which
+  admits only `main`, so neither a branch nor a tag reaches them. Start a
+  publishing run only when the owner asks for a release.
+- `/bin/bash` on the GitHub runner is 3.2; `scripts/lint` runs
   `tools/check-workflow.sh` over every `run:` block.
 - Staple the app first, then build and submit the image from the stapled
   bundle. `scripts/package.sh` passes `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO`
@@ -110,12 +111,44 @@ Xcode's MCP server (`.mcp.json`, `xcrun mcpbridge`; once per machine
   the MCP write tools edit the generated project and are overwritten.
 - `RenderPreview` variant groups: `Color Scheme`, `Contrast`, `Control Borders`.
 
+## Checks
+
+`scripts/setup`, `scripts/lint` and `scripts/test` are the checks; CI, the hook
+in `.claude/settings.json` and sessions call only these. SwiftFormat and
+SwiftLint are pinned in `scripts/lib/tools.sh`; `scripts/lint --fix` formats.
+`scripts/test` needs Xcode: a cloud session runs on Linux, cannot compile the
+app and reads the result from the checks on its PR. The UI tests run in no
+check, because they need a setec server.
+
 ## Git
 
-`main` is the only long-lived branch: commit and push to `main` yourself once a
-change is complete and verified, no PR. This overrides the harness default of
-branching first. Stage paths explicitly, never `git add -A` — parallel sessions
-share this checkout.
+GitHub `meltforce/setec-ui` is canonical and public: no secret, internal host
+name or production log goes into commits, PRs or issues. Work on a `claude/*`
+branch (Codex: `codex/*`), open a PR from the template and enable auto-merge
+(squash) when opening it; it merges once `test`, `lint`, `review` and `codex`
+are green. No push to `main`; this overrides any older rule to commit there.
+Stage paths explicitly, never `git add -A`. A parallel session on the same
+machine works in a git worktree of its own.
+
+`codex` needs a clean Codex review of the head commit, on every PR. The owner
+does not read code, so fix or answer each finding and resolve its thread; never
+merge around a red check. If no review starts, comment `@codex review` and
+re-run the check.
+
+A PR has to be up to date with `main` before it merges. Auto-merge does not
+update a branch: after another PR has merged, run
+`gh pr update-branch <number>`.
+
+A PR from a fork gets no secrets, so `review` stays red on it. Before its change
+is taken over into a branch of this repo, read the diff of `.github/`,
+`.claude/`, `scripts/` and `tools/`.
+
+## Handoffs
+
+A cloud session that cannot finish a task itself (it needs the tailnet, the
+homelab repo or a Mac) proposes a handoff to the owner: an issue in the private
+repo `meltforce/handoffs`, whose `AGENTS.md` holds the protocol. This repo is
+public, so the content goes into no issue, PR or commit here.
 
 ## Documents
 

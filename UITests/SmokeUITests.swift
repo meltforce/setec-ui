@@ -29,8 +29,10 @@ final class SmokeUITests: XCTestCase {
     @MainActor
     func testLaunchShowsTheShell() {
         let app = launch()
-        XCTAssertTrue(app.outlines["sidebar.list"].exists || app.tables["sidebar.list"].exists
-            || app.otherElements["sidebar.list"].exists)
+        XCTAssertTrue(
+            app.outlines["sidebar.list"].exists || app.tables["sidebar.list"].exists
+                || app.otherElements["sidebar.list"].exists
+        )
         XCTAssertTrue(app.buttons["toolbar.refresh"].exists)
         XCTAssertTrue(app.buttons["toolbar.newSecret"].exists)
         XCTAssertTrue(app.searchFields.firstMatch.exists, "search is in the toolbar, not the sidebar")
@@ -175,8 +177,10 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(scope.value as? String, "policy_file:read")
         XCTAssertTrue(app.textFields["settings.access.id"].exists)
         XCTAssertTrue(app.textFields["settings.access.secret"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)
-            .matching(identifier: "settings.access.grantedScopes").firstMatch.exists)
+        XCTAssertTrue(
+            app.descendants(matching: .any)
+                .matching(identifier: "settings.access.grantedScopes").firstMatch.exists
+        )
     }
 
     @MainActor

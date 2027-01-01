@@ -27,7 +27,30 @@
       "Bash(rm -rf /:*)",
       "Bash(rm -rf ~:*)",
       "Read(~/Library/Keychains/**)",
-      "Read(**/.env)"
+      "Read(**/.env)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(git push * main)",
+      "Bash(git push * HEAD:main)",
+      "Bash(git push * *:main)",
+      "Bash(git push * refs/heads/main)",
+      "Bash(git push * *:refs/heads/main)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/setup",
+            "timeout": 120
+          }
+        ]
+      }
     ]
   }
 }

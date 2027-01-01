@@ -132,11 +132,13 @@ struct NewSecretSheet: View {
                 Text("Activate immediately")
                     .font(Typeface.controlEmphasis)
                     .foregroundStyle(Palette.textControl)
-                Text(verbatim: activateNow
-                    ? "Consumers pick up this value on their next fetch."
-                    : "Stored as an inactive version until you activate it.")
-                    .font(Typeface.meta)
-                    .foregroundStyle(Palette.textTertiary)
+                Text(
+                    verbatim: activateNow
+                        ? "Consumers pick up this value on their next fetch."
+                        : "Stored as an inactive version until you activate it."
+                )
+                .font(Typeface.meta)
+                .foregroundStyle(Palette.textTertiary)
             }
             Spacer(minLength: 0)
             Toggle("Activate immediately", isOn: $activateNow)
