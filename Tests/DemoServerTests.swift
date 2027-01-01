@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import SetecUI
 
@@ -108,6 +109,39 @@ final class DemoServerTests: XCTestCase {
         XCTAssertNil(store.hidesAt)
         await store.copyActiveValue()
         XCTAssertEqual(try XCTUnwrap(store.pasteboardClearsAt).timeIntervalSinceNow, 45, accuracy: 2)
+    }
+
+    func testARevealedValueHidesByItself() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        store.revealLifetime = .milliseconds(200)
+        await store.reveal()
+        XCTAssertNotNil(store.revealed)
+        await wait { store.revealed == nil }
+        XCTAssertNil(store.revealed)
+        XCTAssertNil(store.hidesAt)
+    }
+
+    func testACopiedValueLeavesThePasteboardByItself() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        store.pasteboardLifetime = .milliseconds(200)
+        await store.copyActiveValue()
+        XCTAssertEqual(
+            NSPasteboard.general.string(forType: .string),
+            DemoServer.sampleValue(name: "infra/git-api-token", version: 1)
+        )
+        await wait { store.pasteboardClearsAt == nil }
+        XCTAssertNil(NSPasteboard.general.string(forType: .string))
+    }
+
+    /// Up to five seconds, for a runner under load.
+    private func wait(until isDone: () -> Bool) async {
+        for _ in 0 ..< 100 where !isDone() {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     func testAnAnswerOfAForgottenServerIsDropped() async {

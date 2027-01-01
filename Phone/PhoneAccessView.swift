@@ -10,11 +10,7 @@ struct PhoneAccessView: View {
         content
             .navigationTitle("Access")
             .navigationSubtitle(Text(verbatim: scope.title))
-            .task {
-                if access.state == .idle {
-                    await access.load()
-                }
-            }
+            .task { await access.loadIfNeeded() }
     }
 
     @ViewBuilder

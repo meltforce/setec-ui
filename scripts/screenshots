@@ -75,7 +75,6 @@ step "screenshots"
 shot list-light light --demo
 shot all-light light --demo --open all
 shot detail-light light --demo --show apps/photos/api-key
-shot revealed-light light --demo --show apps/photos/api-key --reveal
 shot access-light light --demo --show apps/photos/api-key --open access
 shot settings-light light --demo --open settings
 shot locked-light light --demo --locked
@@ -83,8 +82,23 @@ shot list-dark dark --demo
 shot detail-dark dark --demo --show infra/git-api-token
 shot locked-dark dark --demo --locked
 
-# Without a server there is no list to wait for, so this one waits by the clock.
+# timed <file> [launch argument …]: by the clock. Without a server there is no
+# list to wait for, and reading the log takes longer than a value stays visible.
+timed() {
+  local file=$1
+  shift
+  xcrun simctl launch --terminate-running-process "$udid" "$bundle" "$@" >/dev/null
+  sleep 8
+  xcrun simctl io "$udid" screenshot "$out/$file.png"
+}
 xcrun simctl ui "$udid" appearance light
-xcrun simctl launch --terminate-running-process "$udid" "$bundle" --demo --unconfigured >/dev/null
-sleep 8
-xcrun simctl io "$udid" screenshot "$out/setup-light.png"
+timed setup-light --demo --unconfigured
+timed revealed-light --demo --show apps/photos/api-key --reveal
+
+# The app is gone before the value expires, so only the system can drop it.
+step "a copied value expires without the app"
+[ -n "$(xcrun simctl pbpaste "$udid")" ] || { echo "nothing was copied" >&2; exit 1; }
+xcrun simctl terminate "$udid" "$bundle"
+sleep 50
+[ -z "$(xcrun simctl pbpaste "$udid")" ] || { echo "the copied value is still there" >&2; exit 1; }
+echo "expired"

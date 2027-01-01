@@ -93,8 +93,10 @@ final class SecretStore {
     private var copyTask: Task<Void, Never>?
     private var pasteboardTask: Task<Void, Never>?
 
-    /// How long a revealed value stays on screen.
-    static let revealLifetime: Duration = .seconds(20)
+    /// How long a revealed value stays on screen and a copied one on the
+    /// pasteboard. Variables only so that a test need not wait that long.
+    var revealLifetime: Duration = .seconds(20)
+    var pasteboardLifetime = SecretPasteboard.lifetime
     /// How long the Copy button reads "Copied".
     static let copyConfirmation: Duration = .milliseconds(1800)
 
@@ -224,9 +226,9 @@ final class SecretStore {
 
     private func scheduleHide() {
         hideTask?.cancel()
-        hidesAt = Date.now + SecretStore.revealLifetime / .seconds(1)
-        hideTask = Task { [weak self] in
-            try? await Task.sleep(for: SecretStore.revealLifetime)
+        hidesAt = Date.now + revealLifetime / .seconds(1)
+        hideTask = Task { [weak self, revealLifetime] in
+            try? await Task.sleep(for: revealLifetime)
             guard !Task.isCancelled else { return }
             self?.hidesAt = nil
             self?.revealed = nil
@@ -274,9 +276,9 @@ final class SecretStore {
 
     private func schedulePasteboardClear(_ change: Int) {
         pasteboardTask?.cancel()
-        pasteboardClearsAt = Date.now + SecretPasteboard.lifetime / .seconds(1)
-        pasteboardTask = Task { [weak self] in
-            try? await Task.sleep(for: SecretPasteboard.lifetime)
+        pasteboardClearsAt = Date.now + pasteboardLifetime / .seconds(1)
+        pasteboardTask = Task { [weak self, pasteboardLifetime] in
+            try? await Task.sleep(for: pasteboardLifetime)
             guard !Task.isCancelled else { return }
             self?.pasteboardClearsAt = nil
             SecretPasteboard.clear(ifChangeCountIs: change)

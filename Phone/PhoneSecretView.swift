@@ -35,11 +35,7 @@ struct PhoneSecretView: View {
                 store.selectedName = nil
             }
         }
-        .task {
-            if access.state == .idle {
-                await access.load()
-            }
-        }
+        .task { await access.loadIfNeeded() }
     }
 
     private func content(_ secret: Secret) -> some View {
@@ -68,11 +64,11 @@ struct PhoneSecretView: View {
             if !secret.prefix.isEmpty {
                 Text(verbatim: secret.prefix)
                     .font(.subheadline.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             Text(verbatim: secret.leaf)
                 .font(.title.monospaced().bold())
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary) // `.primary` is the header's grey
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("phone.detail.name")
         }
@@ -179,11 +175,7 @@ struct PhoneValueView: View {
                 store.hide()
             }
         } label: {
-            Label(
-                revealed == nil ? "Reveal" : "Hide",
-                systemImage: revealed == nil ? "eye" : "eye.slash"
-            )
-            .frame(maxWidth: .infinity)
+            buttonLabel(revealed == nil ? "Reveal" : "Hide", systemImage: revealed == nil ? "eye" : "eye.slash")
         }
         .buttonStyle(.bordered)
         .tint(.primary)
@@ -195,15 +187,25 @@ struct PhoneValueView: View {
         Button {
             Task { await store.copyActiveValue() }
         } label: {
-            Label(
+            buttonLabel(
                 store.copyConfirmed ? "Copied" : "Copy",
                 systemImage: store.copyConfirmed ? "checkmark" : "doc.on.doc"
             )
-            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .disabled(store.isFetchingValue)
         .accessibilityIdentifier("phone.value.copy")
+    }
+
+    /// Not a `Label`: a list paints a label's icon in the accent colour, which
+    /// is the Copy button's own background.
+    private func buttonLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func countdown(to end: Date, text: @escaping (Int) -> Text) -> some View {

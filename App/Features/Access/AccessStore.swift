@@ -97,6 +97,13 @@ final class AccessStore {
         }
     }
 
+    /// Loads once, in a task of its own: a screen that is left cancels its own
+    /// task, and that would end the request as a failure on the next screen.
+    func loadIfNeeded() async {
+        guard state == .idle else { return }
+        await Task { await load() }.value
+    }
+
     func rows(in scope: AccessScope) -> [PrincipalAccess] {
         policy?.access(in: scope, identity: identityProvider()) ?? []
     }
