@@ -23,6 +23,7 @@ struct TailnetIdentity: Sendable, Hashable {
         return "\(loginName[..<at])@\(label)"
     }
 
+    #if os(macOS)
     /// The candidate locations of the CLI: the Homebrew and standalone
     /// installs, then the binary inside the GUI app bundle.
     private static let binaries = [
@@ -42,6 +43,12 @@ struct TailnetIdentity: Sendable, Hashable {
         guard let data = await run(binary, arguments: ["status", "--json"]) else { return nil }
         return parse(data)
     }
+    #else
+    /// iOS runs no subprocess, so the identity stays unknown there.
+    static func current() async -> TailnetIdentity? {
+        nil
+    }
+    #endif
 
     static func parse(_ data: Data) -> TailnetIdentity? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -60,6 +67,7 @@ struct TailnetIdentity: Sendable, Hashable {
         )
     }
 
+    #if os(macOS)
     private static func run(_ binary: String, arguments: [String]) async -> Data? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -82,4 +90,5 @@ struct TailnetIdentity: Sendable, Hashable {
             }
         }
     }
+    #endif
 }

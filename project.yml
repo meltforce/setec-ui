@@ -13,6 +13,7 @@ options:
   # newer SDK is installed. See DECISIONS.md in mac-app-template.
   deploymentTarget:
     macOS: "26.2"
+    iOS: "26.2"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 
@@ -75,6 +76,32 @@ targets:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
 
+  # The iPhone app. It takes the shared files one by one, because the rest of
+  # App/ and Services/ is AppKit.
+  SetecPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Phone
+      - path: App/Features/Secrets
+      - path: Services/DemoServer.swift
+      - path: Services/Log.swift
+      - path: Services/SecretPasteboard.swift
+      - path: Services/ServerSetting.swift
+      - path: Services/SetecClient.swift
+      - path: Services/TailnetIdentity.swift
+    settings:
+      base:
+        PRODUCT_NAME: SetecPhone
+        PRODUCT_BUNDLE_IDENTIFIER: org.meltforce.setec-ui.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Setec UI"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+
   SetecUITests:
     type: bundle.unit-test
     platform: macOS
@@ -118,5 +145,13 @@ schemes:
       targets:
         - SetecUITests
         - SetecUIUITests
+    archive:
+      config: Release
+  SetecPhone:
+    build:
+      targets:
+        SetecPhone: all
+    run:
+      config: Debug
     archive:
       config: Release

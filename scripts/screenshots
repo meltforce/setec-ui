@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Builds the iPhone app, starts its demo in a simulator and writes one PNG per
+# screen to .build/screenshots. Needs Xcode with an iOS simulator runtime; the
+# job `screenshots` in ci.yml keeps the result as an artifact.
+#
+# It drives the simulator with simctl and launch arguments, without XCUITest.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/lib/tools.sh
+source scripts/lib/tools.sh
+
+if [ "$(uname -s)" != Darwin ]; then
+  echo "scripts/screenshots needs macOS; NOT RUN here. The job 'screenshots' on the PR runs it." >&2
+  exit 1
+fi
+
+bundle=org.meltforce.setec-ui.ios
+out=.build/screenshots
+rm -rf "$out"
+mkdir -p "$out"
+
+# The newest iOS runtime's last iPhone by name.
+udid=$(xcrun simctl list devices available --json | python3 -c '
+import json, re, sys
+found = [([int(n) for n in re.findall(r"\d+", runtime)], device["name"], device["udid"])
+         for runtime, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime
+         for device in devices if device["name"].startswith("iPhone")]
+if not found: sys.exit("no iPhone simulator is installed")
+print(max(found)[2])')
+
+step "boot $udid"
+trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true' EXIT
+xcrun simctl boot "$udid" 2>/dev/null || true # already booted on a seat Mac
+
+step "build"
+xcodegen generate --quiet
+log=.build/screenshots-build.log
+if ! xcodebuild build -project SetecUI.xcodeproj -scheme SetecPhone -configuration Debug \
+  -derivedDataPath .build -destination "id=$udid" CODE_SIGNING_ALLOWED=NO >"$log" 2>&1; then
+  cat "$log"
+  exit 1
+fi
+
+step "wait for the simulator"
+xcrun simctl bootstatus "$udid" -b
+xcrun simctl install "$udid" .build/Build/Products/Debug-iphonesimulator/SetecPhone.app
+xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+
+# shot <file> <appearance> [launch argument …]
+# The store logs the finished list, so a picture is taken of content and not of
+# a launch screen; an app that never gets there fails the run.
+shot() {
+  local file=$1 appearance=$2 pid
+  shift 2
+  xcrun simctl ui "$udid" appearance "$appearance"
+  pid=$(xcrun simctl launch --terminate-running-process "$udid" "$bundle" "$@" | awk '{print $2}')
+  for _ in $(seq 1 30); do
+    if xcrun simctl spawn "$udid" log show --last 2m --style compact \
+      --predicate "processIdentifier == $pid AND eventMessage BEGINSWITH 'list returned'" \
+      | grep -q 'list returned'; then
+      sleep 2 # the push animation
+      xcrun simctl io "$udid" screenshot "$out/$file.png"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "the app did not show its list for $file.png" >&2
+  return 1
+}
+
+step "screenshots"
+shot list-light light --demo
+shot detail-light light --demo --show infra/git-api-token
+shot list-dark dark --demo
+shot detail-dark dark --demo --show infra/git-api-token

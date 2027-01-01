@@ -1,0 +1,76 @@
+import XCTest
+@testable import SetecUI
+
+@MainActor
+final class DemoServerTests: XCTestCase {
+    private func call(_ server: DemoServer, _ path: String, _ body: [String: Any] = [:]) throws -> (Int, Any) {
+        let answer = try server.answer(path: path, body: JSONSerialization.data(withJSONObject: body))
+        return (answer.status, answer.json)
+    }
+
+    /// The whole way the app goes: store, client, session, demo.
+    func testTheDemoStoreListsTheSamples() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        XCTAssertEqual(store.loading, .loaded)
+        XCTAssertEqual(store.secrets, Secret.samples.sorted { $0.name < $1.name })
+    }
+
+    func testRevealShowsAnInventedValue() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        await store.reveal()
+        XCTAssertEqual(store.revealed?.value, "demo value of infra/git-api-token v1")
+        XCTAssertNil(store.problem)
+    }
+
+    /// A name of its own, because the demo behind the session is shared.
+    func testAWriteIsConfirmedByReadingItBack() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        let created = await store.createSecret(name: "test/demo-write", value: "one", activate: true)
+        XCTAssertTrue(created)
+        XCTAssertEqual(store.selected?.versions, [1])
+        let deleted = await store.deleteSecret(name: "test/demo-write")
+        XCTAssertTrue(deleted)
+        XCTAssertFalse(store.existingNames.contains("test/demo-write"))
+    }
+
+    /// Any host and any scheme ends in the demo, so it cannot reach a server.
+    func testEveryRequestOfTheSessionStaysInTheProcess() async throws {
+        for address in ["https://setec.example.ts.net/api/list", "http://127.0.0.1:1/api/list"] {
+            var request = try URLRequest(url: XCTUnwrap(URL(string: address)))
+            request.httpMethod = "POST"
+            let (data, response) = try await DemoServer.session().data(for: request)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            XCTAssertTrue(String(bytes: data, encoding: .utf8)?.contains("standalone-token") ?? false)
+        }
+    }
+
+    func testPutAppendsAndActivateSwitches() throws {
+        let server = DemoServer()
+        let name = "ops/grafana-admin"
+        let value = Data("new".utf8).base64EncodedString()
+        XCTAssertEqual(try call(server, "/api/put", ["Name": name, "Value": value]).1 as? Int, 2)
+        XCTAssertEqual(try (call(server, "/api/get", ["Name": name]).1 as? [String: Any])?["Version"] as? Int, 1)
+        XCTAssertEqual(try call(server, "/api/activate", ["Name": name, "Version": 2]).0, 200)
+        XCTAssertEqual(try (call(server, "/api/get", ["Name": name]).1 as? [String: Any])?["Value"] as? String, value)
+    }
+
+    func testTheActiveVersionCannotBeDeleted() throws {
+        let server = DemoServer()
+        let name = "infra/git-api-token"
+        XCTAssertEqual(try call(server, "/api/delete-version", ["Name": name, "Version": 1]).0, 400)
+        XCTAssertEqual(try call(server, "/api/delete-version", ["Name": name, "Version": 2]).0, 200)
+        XCTAssertEqual(try call(server, "/api/get", ["Name": name, "Version": 2]).0, 404)
+    }
+
+    func testOnlyTheFlagStartsTheDemo() {
+        XCTAssertNil(DemoLaunch(arguments: ["app"]))
+        XCTAssertNil(DemoLaunch(arguments: ["app", "--show", "standalone-token"]))
+        XCTAssertNil(DemoLaunch(arguments: ["app", "--demo"])?.show)
+        XCTAssertEqual(DemoLaunch(arguments: ["app", "--demo", "--show", "a/b"])?.show, "a/b")
+        XCTAssertNotNil(DemoLaunch(arguments: ["app", "--demo", "--show"]))
+    }
+}

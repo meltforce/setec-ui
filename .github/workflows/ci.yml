@@ -39,3 +39,21 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet pyyaml
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - run: scripts/lint
+
+  # Not a required check: the pictures are for the owner, who sees a change to
+  # the iPhone app in them before it merges.
+  screenshots:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: command -v xcodegen || brew install --quiet xcodegen
+      - run: scripts/screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: iphone-screenshots
+          path: .build/screenshots/*.png
+          if-no-files-found: error
