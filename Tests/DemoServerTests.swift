@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import SetecUI
 
@@ -72,5 +73,86 @@ final class DemoServerTests: XCTestCase {
         XCTAssertNil(DemoLaunch(arguments: ["app", "--demo"])?.show)
         XCTAssertEqual(DemoLaunch(arguments: ["app", "--demo", "--show", "a/b"])?.show, "a/b")
         XCTAssertNotNil(DemoLaunch(arguments: ["app", "--demo", "--show"]))
+    }
+
+    func testTheDemoFlagsNameAScreen() throws {
+        let plain = try XCTUnwrap(DemoLaunch(arguments: ["app", "--demo"]))
+        XCTAssertFalse(plain.reveal || plain.locked || plain.unconfigured)
+        XCTAssertNil(plain.open)
+        let demo = try XCTUnwrap(DemoLaunch(arguments: ["app", "--demo", "--open", "settings", "--reveal", "--locked"]))
+        XCTAssertEqual(demo.open, "settings")
+        XCTAssertTrue(demo.reveal && demo.locked)
+    }
+
+    /// A value that arrives after its screen was left is not kept.
+    func testAValueOfADeselectedSecretIsDropped() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        let reveal = Task { await store.reveal() }
+        while !store.isFetchingValue {
+            await Task.yield()
+        }
+        store.selectedName = nil
+        await reveal.value
+        XCTAssertNil(store.revealed)
+        XCTAssertNil(store.hidesAt)
+    }
+
+    func testTheCountdownsFollowTheLifetimes() async throws {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        await store.reveal()
+        XCTAssertEqual(try XCTUnwrap(store.hidesAt).timeIntervalSinceNow, 20, accuracy: 2)
+        store.hide()
+        XCTAssertNil(store.hidesAt)
+        await store.copyActiveValue()
+        XCTAssertEqual(try XCTUnwrap(store.pasteboardClearsAt).timeIntervalSinceNow, 45, accuracy: 2)
+    }
+
+    func testARevealedValueHidesByItself() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        store.revealLifetime = .milliseconds(200)
+        await store.reveal()
+        XCTAssertNotNil(store.revealed)
+        await wait { store.revealed == nil }
+        XCTAssertNil(store.revealed)
+        XCTAssertNil(store.hidesAt)
+    }
+
+    func testACopiedValueLeavesThePasteboardByItself() async {
+        let store = SecretStore.demo()
+        await store.refresh()
+        store.selectedName = "infra/git-api-token"
+        store.pasteboardLifetime = .milliseconds(200)
+        await store.copyActiveValue()
+        XCTAssertEqual(
+            NSPasteboard.general.string(forType: .string),
+            DemoServer.sampleValue(name: "infra/git-api-token", version: 1)
+        )
+        await wait { store.pasteboardClearsAt == nil }
+        XCTAssertNil(NSPasteboard.general.string(forType: .string))
+    }
+
+    /// Up to five seconds, for a runner under load.
+    private func wait(until isDone: () -> Bool) async {
+        for _ in 0 ..< 100 where !isDone() {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    func testAnAnswerOfAForgottenServerIsDropped() async {
+        let store = SecretStore.demo()
+        let refresh = Task { await store.refresh() }
+        while store.loading != .loading {
+            await Task.yield()
+        }
+        store.forgetServer()
+        await refresh.value
+        XCTAssertEqual(store.loading, .unconfigured)
+        XCTAssertTrue(store.secrets.isEmpty)
     }
 }

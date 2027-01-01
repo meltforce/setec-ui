@@ -29,6 +29,9 @@ Product:
   keeps "setec unreachable" apart from "credential unreadable".
 - `design/` is a specification, not a source tree; it is light-mode only and
   the dark palette in `App/Design/Palette.swift` is this repo's own.
+- **The iPhone app's lock and its cover are one `UIWindow` above everything**
+  (`Phone/PhoneSceneDelegate.swift`). An overlay in the view tree leaves sheets
+  and menus open to the app switcher's picture.
 
 SwiftUI:
 

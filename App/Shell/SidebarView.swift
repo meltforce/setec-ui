@@ -98,6 +98,7 @@ struct SidebarView: View {
         switch scope {
         case .all: "all"
         case let .group(group): "group.\(group)"
+        case .ungrouped: "ungrouped"
         case let .filter(filter): "filter.\(filter.rawValue)"
         }
     }

@@ -39,14 +39,22 @@ extension SecretStore {
     /// The list column's contents. A non-empty search overrides scope and
     /// filter and searches every secret, as the design specifies.
     var visible: [Secret] {
-        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard needle.isEmpty else {
-            return sorted(secrets.filter { $0.name.lowercased().contains(needle) })
-        }
+        matching(query) ?? secrets(in: scope)
+    }
+
+    /// Every secret whose name contains the text, or nil for a blank one.
+    func matching(_ text: String) -> [Secret]? {
+        let needle = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !needle.isEmpty else { return nil }
+        return sorted(secrets.filter { $0.name.lowercased().contains(needle) })
+    }
+
+    func secrets(in scope: Scope) -> [Secret] {
         switch scope {
-        case .all: return sorted(secrets)
-        case let .group(group): return sorted(secrets.filter { $0.group == group })
-        case let .filter(filter): return sorted(secrets.filter { filter.matches($0) })
+        case .all: sorted(secrets)
+        case let .group(group): sorted(secrets.filter { $0.group == group })
+        case .ungrouped: sorted(secrets.filter { $0.group == nil })
+        case let .filter(filter): sorted(secrets.filter { filter.matches($0) })
         }
     }
 

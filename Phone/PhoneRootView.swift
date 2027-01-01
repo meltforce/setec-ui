@@ -1,105 +1,190 @@
 import SwiftUI
 
-/// The secrets by group, and a secret's versions one level down.
+/// The start screen: the groups, or what the search finds in every secret.
 struct PhoneRootView: View {
-    @Environment(SecretStore.self) private var store
-    @State private var path: [String]
-    private let isDemo: Bool
+    let model: PhoneModel
+    @State private var path: [PhoneRoute]
 
-    init(isDemo: Bool, show: String? = nil) {
-        self.isDemo = isDemo
-        _path = State(initialValue: show.map { [$0] } ?? [])
+    init(model: PhoneModel) {
+        self.model = model
+        _path = State(initialValue: model.path)
     }
 
     var body: some View {
         NavigationStack(path: $path) {
-            content
-                .navigationTitle("Secrets")
-                .navigationDestination(for: String.self) { PhoneSecretView(name: $0) }
+            PhoneStartView(isDemo: model.isDemo, connect: model.connect)
+                .navigationDestination(for: PhoneRoute.self, destination: destination)
         }
-        .task { await store.refresh() }
+        .environment(model.store)
+        .environment(model.access)
+        .environment(model.lock)
+        .task {
+            await model.store.refresh()
+            if model.revealsAtLaunch {
+                await model.store.reveal()
+                await model.store.copyActiveValue()
+            }
+        }
+        .onChange(of: model.lock.coversContent) { _, covers in
+            if !covers {
+                refreshIfStale()
+            }
+        }
+        .onChange(of: model.store.server) {
+            // A screen of another server's secret has nothing to show.
+            path.removeAll { $0 != .settings }
+        }
+    }
+
+    /// On the way back into the app, from Tailscale for example. Not at launch,
+    /// where the list is already on its way.
+    private func refreshIfStale() {
+        let store = model.store
+        let isOld = store.lastSynced.map { $0.timeIntervalSinceNow < -30 } ?? false
+        var hasFailed = false
+        if case .failed = store.loading {
+            hasFailed = true
+        }
+        if isOld || hasFailed {
+            Task { await store.refresh() }
+        }
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func destination(_ route: PhoneRoute) -> some View {
+        switch route {
+        case let .list(scope): PhoneListView(scope: scope)
+        case let .secret(name): PhoneSecretView(name: name)
+        case let .access(scope): PhoneAccessView(scope: scope)
+        case .settings: PhoneSettingsView(model: model)
+        }
+    }
+}
+
+struct PhoneStartView: View {
+    @Environment(SecretStore.self) private var store
+    let isDemo: Bool
+    let connect: (URL) -> Void
+    @State private var query = ""
+
+    var body: some View {
         switch store.loading {
         case .unconfigured:
-            ContentUnavailableView(
-                "No server yet",
-                systemImage: "server.rack",
-                description: Text("This version cannot connect to a setec server.")
-            )
+            PhoneSetupView(connect: connect)
         case let .failed(message):
-            ContentUnavailableView(
-                "Cannot reach the server",
-                systemImage: "network.slash",
-                description: Text(verbatim: message)
-            )
-        case .idle, .loading:
-            ProgressView()
-        case .loaded:
-            list
+            PhoneUnreachableView(message: message)
+                .navigationTitle("Secrets")
+                .toolbar { settingsItem }
+        case .idle, .loading, .loaded:
+            if store.secrets.isEmpty, store.loading != .loaded {
+                ProgressView()
+                    .toolbar { settingsItem }
+            } else {
+                list
+            }
         }
     }
 
     private var list: some View {
         List {
-            if isDemo {
-                Label("Demo with invented data", systemImage: "theatermasks")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("phone.demo")
+            if let found = store.matching(query) {
+                PhoneSecretRows(secrets: found)
+            } else {
+                overview
             }
-            ForEach(store.topLevelGroups, id: \.self) { group in
-                Section {
-                    rows(store.secrets.filter { $0.group == group })
-                } header: {
-                    Text(verbatim: group)
+        }
+        .overlay { emptyState }
+        .navigationTitle("Secrets")
+        .navigationSubtitle(Text(verbatim: isDemo ? "Demo with invented data" : store.server?.host() ?? ""))
+        .toolbar { settingsItem }
+        .secretSearch($query, count: store.secrets.count)
+        .refreshesSecrets(store)
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if store.secrets.isEmpty {
+            ContentUnavailableView(
+                "No secrets",
+                systemImage: "key",
+                description: Text("The server lists no secret this iPhone may see.")
+            )
+        } else if store.matching(query)?.isEmpty == true {
+            ContentUnavailableView.search(text: query)
+        }
+    }
+
+    @ViewBuilder
+    private var overview: some View {
+        if !store.secrets.isEmpty {
+            Section {
+                row(.all, count: store.secrets.count) { Text("All Secrets") }
+                let waiting = store.count(for: .latestNotActive)
+                if waiting > 0 {
+                    row(.filter(.latestNotActive), count: waiting) {
+                        Label {
+                            Text("Latest Is Not Active")
+                        } icon: {
+                            Image(systemName: "circle.fill")
+                                .imageScale(.small)
+                                .foregroundStyle(.orange)
+                        }
+                    }
                 }
             }
-            if store.ungroupedCount > 0 {
-                Section("Ungrouped") {
-                    rows(store.secrets.filter { $0.group == nil })
+            Section("Groups") {
+                ForEach(store.groupCounts, id: \.group) { entry in
+                    row(.group(entry.group), count: entry.count) {
+                        Text(verbatim: "\(entry.group)/").font(.body.monospaced())
+                    }
+                }
+                if store.ungroupedCount > 0 {
+                    row(.ungrouped, count: store.ungroupedCount) { Text("Ungrouped") }
                 }
             }
         }
     }
 
-    private func rows(_ secrets: [Secret]) -> some View {
-        ForEach(secrets) { secret in
-            NavigationLink(value: secret.name) {
-                PhoneSecretRow(secret: secret)
+    private func row(_ scope: Scope, count: Int, @ViewBuilder label: () -> some View) -> some View {
+        NavigationLink(value: PhoneRoute.list(scope)) {
+            LabeledContent {
+                Text(count, format: .number).monospacedDigit()
+            } label: {
+                label()
             }
-            .accessibilityIdentifier("phone.row.\(secret.name)")
+        }
+        .accessibilityIdentifier("phone.scope.\(scope.title)")
+    }
+
+    private var settingsItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            NavigationLink(value: PhoneRoute.settings) {
+                Label("Settings", systemImage: "gearshape")
+            }
+            .accessibilityIdentifier("phone.settings")
         }
     }
 }
 
-struct PhoneSecretRow: View {
-    let secret: Secret
-
-    /// The name without its group, which the section header already shows.
-    private var title: String {
-        secret.group.map { String(secret.name.dropFirst($0.count + 1)) } ?? secret.name
+extension View {
+    /// The search at the bottom edge. It looks through every secret, wherever
+    /// it is opened.
+    func secretSearch(_ query: Binding<String>, count: Int) -> some View {
+        searchable(text: query, prompt: Text("Search \(count) secrets"))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title)
-                .font(.body.monospaced())
-            HStack {
-                Text(verbatim: "v\(secret.activeVersion)")
-                if !secret.latestIsActive {
-                    Text(verbatim: "v\(secret.latestVersion) not active")
-                        .foregroundStyle(.orange)
-                }
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
+    /// Pull to refresh. The request runs in a task of its own: the list
+    /// redraws while it loads, which cancels the task SwiftUI hands out.
+    func refreshesSecrets(_ store: SecretStore) -> some View {
+        refreshable { await Task { await store.refresh() }.value }
     }
 }
 
 #Preview {
-    PhoneRootView(isDemo: true)
-        .environment(SecretStore.preview())
+    NavigationStack {
+        PhoneStartView(isDemo: true) { _ in }
+    }
+    .environment(SecretStore.preview())
 }

@@ -172,16 +172,31 @@ private final class DemoURLProtocol: URLProtocol {
     }
 }
 
-/// What the launch arguments ask for: `--demo`, and with `--show <name>` the
-/// secret to open, which is how `scripts/screenshots` reaches the detail view.
+/// What the launch arguments ask for, which is how `scripts/screenshots`
+/// reaches a screen: `--demo`, and with it
+/// - `--show <name>`: open that secret
+/// - `--reveal`: reveal and copy its value
+/// - `--open <screen>`: push `all`, `access` or `settings` on top
+/// - `--locked`: start behind the lock
+/// - `--unconfigured`: start without a server
 struct DemoLaunch: Equatable {
     var show: String?
+    var open: String?
+    var reveal: Bool
+    var locked: Bool
+    var unconfigured: Bool
 
     init?(arguments: [String]) {
         guard arguments.contains("--demo") else { return nil }
-        if let flag = arguments.firstIndex(of: "--show"), arguments.indices.contains(flag + 1) {
-            show = arguments[flag + 1]
+        func value(after flag: String) -> String? {
+            guard let at = arguments.firstIndex(of: flag), arguments.indices.contains(at + 1) else { return nil }
+            return arguments[at + 1]
         }
+        show = value(after: "--show")
+        open = value(after: "--open")
+        reveal = arguments.contains("--reveal")
+        locked = arguments.contains("--locked")
+        unconfigured = arguments.contains("--unconfigured")
     }
 }
 

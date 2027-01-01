@@ -8,12 +8,13 @@ name: SetecUI
 
 options:
   bundleIdPrefix: org.meltforce
-  # Apps target the current major release only. The value is the highest the
-  # installed SDK accepts (Xcode 26.3 ships macOS SDK 26.2); raise it when a
-  # newer SDK is installed. See DECISIONS.md in mac-app-template.
+  # Apps target the current major release only. The macOS value is the highest
+  # the seat Mac's SDK accepts (Xcode 26.3 ships macOS SDK 26.2); raise it when
+  # a newer SDK is installed. See DECISIONS.md in mac-app-template. The iPhone
+  # app is built by Xcode 27 on the runner only.
   deploymentTarget:
     macOS: "26.2"
-    iOS: "26.2"
+    iOS: "27.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 
@@ -83,13 +84,16 @@ targets:
     platform: iOS
     sources:
       - path: Phone
+      - path: App/Features/Access
       - path: App/Features/Secrets
+      - path: Services/AccessSetting.swift
       - path: Services/DemoServer.swift
       - path: Services/Log.swift
       - path: Services/SecretPasteboard.swift
       - path: Services/ServerSetting.swift
       - path: Services/SetecClient.swift
       - path: Services/TailnetIdentity.swift
+      - path: Services/TailnetPolicyClient.swift
     settings:
       base:
         PRODUCT_NAME: SetecPhone
@@ -98,10 +102,13 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Setec UI"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Unlocks the list and the values of your secrets."
         # Only HTTPS from the system, which is exempt; without the key App Store
         # Connect holds every build until someone answers the question by hand.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
       configs:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
@@ -111,6 +118,8 @@ targets:
     platform: macOS
     sources:
       - path: Tests
+      # The lock's rules hold no UIKit, so they are tested here on the Mac.
+      - path: Phone/AppLock.swift
     dependencies:
       - target: SetecUI
     settings:

@@ -104,12 +104,15 @@ enum SmartFilter: String, CaseIterable, Identifiable, Sendable {
 enum Scope: Hashable, Sendable {
     case all
     case group(String)
+    /// The names without a slash. Only the iPhone's start screen offers it.
+    case ungrouped
     case filter(SmartFilter)
 
     var title: String {
         switch self {
         case .all: "All secrets"
         case let .group(name): "\(name)/"
+        case .ungrouped: "Ungrouped"
         case let .filter(filter): filter.title
         }
     }

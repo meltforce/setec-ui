@@ -73,6 +73,20 @@ final class AccessStoreTests: XCTestCase {
         XCTAssertTrue(store.rows(in: .group("apps")).isEmpty)
     }
 
+    /// Leaving the screen that started the load must not end it as a failure:
+    /// what counts is the server's answer, here a refusal that names the entry.
+    func testALoadSurvivesTheScreenThatStartedIt() async {
+        StubURLProtocol.exchange.answer("/api/get", status: 404, json: "null")
+        let store = AccessStore(client: client(id: "wrong/id", secret: "wrong/secret"))
+        let screen = Task { await store.loadIfNeeded() }
+        screen.cancel()
+        await screen.value
+        guard case let .failed(message) = store.state else {
+            return XCTFail("expected the server's refusal, got \(store.state)")
+        }
+        XCTAssertTrue(message.contains("wrong/id"), message)
+    }
+
     /// A setec outage takes every consumer's credential with it, so it reads
     /// as a credential problem everywhere. The matrix names the cause instead.
     func testAnUnreachableSetecIsNotReportedAsAWrongEntryName() async {
