@@ -31,8 +31,8 @@ struct PhoneSecretView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
         .toolbar {
+            editItem
             moreMenu
-            newVersionItem
         }
         .onAppear {
             store.dismissProblem()
@@ -45,11 +45,33 @@ struct PhoneSecretView: View {
             }
         }
         .task { await access.loadIfNeeded() }
+        // An alert, which covers the screen and has a Cancel of its own. A
+        // bubble at the menu is too easy to confirm in passing.
+        .alert(Text(verbatim: "Delete \(name)?"), isPresented: $asksToDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete Secret", role: .destructive) {
+                Task { await deleteSecret() }
+            }
+        } message: {
+            Text(verbatim: deletionWarning)
+        }
         // A demo launch asks once the secret is there, as the menu does.
         .onChange(of: secret != nil, initial: true) { _, isThere in
             if isThere, asksAtLaunch == "delete" {
                 asksToDelete = true
             }
+        }
+    }
+
+    private var deletionWarning: String {
+        let count = secret?.versions.count ?? 0
+        return (count == 1 ? "Its only version is removed. " : "All \(count) versions are removed. ")
+            + "Clients that fetch this name fail immediately. setec keeps no backup."
+    }
+
+    private func deleteSecret() async {
+        if await PhoneWriter(store: store, lock: lock).delete(name) {
+            dismiss()
         }
     }
 
@@ -65,7 +87,7 @@ struct PhoneSecretView: View {
                     PhoneVersionRow(
                         version: version,
                         secret: secret,
-                        asksAtLaunch: asksAtLaunch == "activate" && version == secret.latestVersion
+                        asksAtLaunch: asksAtLaunch
                     )
                 }
             }
@@ -96,9 +118,20 @@ struct PhoneSecretView: View {
         .listRowInsets(.horizontal, 0)
     }
 
+    private var editItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Edit") { store.sheet = .editValue(name) }
+                .disabled(secret == nil || store.busy != nil)
+                .accessibilityIdentifier("phone.detail.edit")
+        }
+    }
+
     private var moreMenu: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                // No plus here: on the list it creates a secret.
+                Button("New Version…", systemImage: "square.stack") { store.sheet = .newVersion(name) }
+                    .accessibilityIdentifier("phone.detail.newVersion")
                 Button("Copy To…", systemImage: "doc.on.doc") { store.sheet = .copySecret(name) }
                     .accessibilityIdentifier("phone.detail.copyTo")
                 Button("Move To…", systemImage: "arrow.right") { store.sheet = .moveSecret(name) }
@@ -109,40 +142,6 @@ struct PhoneSecretView: View {
             }
             .disabled(secret == nil || store.busy != nil)
             .accessibilityIdentifier("phone.detail.more")
-            .confirmationDialog(
-                Text(verbatim: "Delete \(secret?.leaf ?? name)?"),
-                isPresented: $asksToDelete,
-                titleVisibility: .visible
-            ) {
-                Button("Delete Secret", role: .destructive) {
-                    Task { await deleteSecret() }
-                }
-            } message: {
-                Text(verbatim: deletionWarning)
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var newVersionItem: some ToolbarContent {
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            Button("New Version", systemImage: "plus") { store.sheet = .newVersion(name) }
-                .labelStyle(.titleAndIcon)
-                .disabled(secret == nil || store.busy != nil)
-                .accessibilityIdentifier("phone.detail.newVersion")
-        }
-    }
-
-    private var deletionWarning: String {
-        let count = secret?.versions.count ?? 0
-        return (count == 1 ? "Its only version is removed. " : "All \(count) versions are removed. ")
-            + "Clients that fetch this name fail immediately. setec keeps no backup."
-    }
-
-    private func deleteSecret() async {
-        if await PhoneWriter(store: store, lock: lock).delete(name) {
-            dismiss()
         }
     }
 

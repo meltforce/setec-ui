@@ -97,6 +97,7 @@ enum PhoneRoute: Hashable {
         switch (demo.sheet, demo.show) {
         case ("new", _): .newSecret
         case let ("version", name?): .newVersion(name)
+        case let ("edit", name?): .editValue(name)
         case let ("copy", name?): .copySecret(name)
         case let ("move", name?): .moveSecret(name)
         default: nil

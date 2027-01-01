@@ -30,6 +30,8 @@ final class SecretStore {
     enum Sheet: Identifiable, Equatable {
         case newSecret
         case newVersion(String)
+        /// A new version that starts from the active value; the iPhone's.
+        case editValue(String)
         case deleteSecret(String)
         case deleteVersion(String, Int)
         case copySecret(String)
@@ -39,6 +41,7 @@ final class SecretStore {
             switch self {
             case .newSecret: "new"
             case let .newVersion(name): "version:\(name)"
+            case let .editValue(name): "edit:\(name)"
             case let .copySecret(name): "copy:\(name)"
             case let .moveSecret(name): "move:\(name)"
             case let .deleteSecret(name): "delete:\(name)"
