@@ -91,7 +91,7 @@ struct PhoneValueEntry: View {
 /// A text view that leaves a secret alone. SwiftUI's field turns straight
 /// quotes and double hyphens into typographic ones, which would store another
 /// value than the one typed, and its Copy has no expiry. Captures leave it out.
-private struct SecretTextView: UIViewRepresentable {
+struct SecretTextView: UIViewRepresentable {
     @Binding var text: String
     let identifier: String
 
@@ -131,7 +131,7 @@ private struct SecretTextView: UIViewRepresentable {
     }
 }
 
-/// Apart from the view above, so that a test can build it.
+/// The text view itself, apart from its place in SwiftUI.
 final class UncopiedTextView: UITextView {
     static func forSecrets() -> UncopiedTextView {
         let view = UncopiedTextView()
