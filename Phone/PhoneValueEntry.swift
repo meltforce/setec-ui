@@ -90,30 +90,28 @@ struct PhoneValueEntry: View {
 
 /// A text view that leaves a secret alone. SwiftUI's field turns straight
 /// quotes and double hyphens into typographic ones, which would store another
-/// value than the one typed, and its Copy has no expiry.
+/// value than the one typed, and its Copy has no expiry. Captures leave it out.
 private struct SecretTextView: UIViewRepresentable {
     @Binding var text: String
     let identifier: String
 
-    func makeUIView(context: Context) -> UITextView {
+    func makeUIView(context: Context) -> CaptureShield {
         let view = UncopiedTextView.forSecrets()
         view.delegate = context.coordinator
         view.accessibilityLabel = String(localized: "Value")
         view.accessibilityIdentifier = identifier
-        return view
+        return CaptureShield(content: view)
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
+    func updateUIView(_ shield: CaptureShield, context: Context) {
         context.coordinator.text = $text
-        if view.text != text {
+        if let view = shield.content as? UITextView, view.text != text {
             view.text = text
         }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context _: Context) -> CGSize? {
-        guard let width = proposal.width, width > 0, width.isFinite else { return nil }
-        let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: fitting.height)
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CaptureShield, context _: Context) -> CGSize? {
+        uiView.size(for: proposal)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -137,8 +135,7 @@ private struct SecretTextView: UIViewRepresentable {
 final class UncopiedTextView: UITextView {
     static func forSecrets() -> UncopiedTextView {
         let view = UncopiedTextView()
-        view.font = UIFontMetrics(forTextStyle: .callout)
-            .scaledFont(for: .monospacedSystemFont(ofSize: 16, weight: .regular))
+        view.font = .secretValue
         view.adjustsFontForContentSizeCategory = true
         view.backgroundColor = .clear
         view.isScrollEnabled = false
