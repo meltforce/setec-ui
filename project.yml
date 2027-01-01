@@ -137,6 +137,7 @@ targets:
     platform: iOS
     sources:
       - path: PhoneTests
+      - path: Tests/StubURLProtocol.swift
     dependencies:
       - target: SetecPhone
     settings:

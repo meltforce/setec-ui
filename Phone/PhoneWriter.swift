@@ -34,7 +34,15 @@ struct PhoneWriter {
         if removesSource {
             guard await lock.confirm("Move \(name) to \(target)") else { return nil }
         }
-        return await store.copySecret(name: name, to: target, removingSource: removesSource) ? target : nil
+        if await store.copySecret(name: name, to: target, removingSource: removesSource) {
+            return target
+        }
+        // A move whose deletion failed leaves the store on the copy, while the
+        // screen behind the sheet still shows the source.
+        if store.existingNames.contains(name) {
+            store.selectedName = name
+        }
+        return nil
     }
 
     func delete(_ name: String) async -> Bool {

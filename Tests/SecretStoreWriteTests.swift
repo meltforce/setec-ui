@@ -51,6 +51,21 @@ final class SecretStoreWriteTests: XCTestCase {
         XCTAssertEqual(store.selectedName, "a/new")
     }
 
+    func testActivatingAnotherVersionHidesTheRevealedValue() async {
+        answerList(#"[{"Name":"a/b","Versions":[1,2],"ActiveVersion":1}]"#)
+        StubURLProtocol.exchange.answer("/api/get", json: #"{"Value":"b2xk","Version":1}"#)
+        StubURLProtocol.exchange.answer("/api/activate", json: "null")
+        await store.refresh()
+        store.selectedName = "a/b"
+        await store.reveal()
+        await store.refresh()
+        XCTAssertNotNil(store.revealed, "a reload alone keeps it")
+        answerList(#"[{"Name":"a/b","Versions":[1,2],"ActiveVersion":2}]"#)
+        let activated = await store.activate(name: "a/b", version: 2)
+        XCTAssertTrue(activated)
+        XCTAssertNil(store.revealed)
+    }
+
     func testCreatingWithoutActivationIssuesPutAlone() async {
         answerList()
         StubURLProtocol.exchange.answer("/api/put", json: "2")

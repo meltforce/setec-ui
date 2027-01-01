@@ -45,8 +45,13 @@ struct PhoneValueEntry: View {
                 if let loadCurrent {
                     Button("Use Current") {
                         isLoading = true
+                        let before = value
                         Task {
-                            await take(loadCurrent())
+                            let current = await loadCurrent()
+                            // What was entered meanwhile is newer.
+                            if value == before {
+                                take(current)
+                            }
                             isLoading = false
                         }
                     }

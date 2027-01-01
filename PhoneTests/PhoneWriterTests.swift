@@ -65,6 +65,26 @@ final class PhoneWriterTests: XCTestCase {
         XCTAssertFalse(store.existingNames.contains("tests/moved"))
     }
 
+    func testAHalfDoneMoveStaysOnTheSource() async throws {
+        let exchange = StubURLProtocol.exchange
+        exchange.reset()
+        exchange.answer("/api/list", json: #"""
+        [{"Name":"a/old","Versions":[1],"ActiveVersion":1},{"Name":"a/new","Versions":[1],"ActiveVersion":1}]
+        """#)
+        exchange.answer("/api/get", json: #"{"Value":"b2xk","Version":1}"#)
+        exchange.answer("/api/put", json: "1")
+        exchange.answer("/api/activate", json: "null")
+        exchange.answer("/api/delete", status: 500, json: "null")
+        let stubbed = try SecretStore(
+            server: XCTUnwrap(URL(string: "https://setec.example")),
+            session: StubURLProtocol.session()
+        )
+        let moved = await writer(store: stubbed).transfer("a/old", to: "a/new", removesSource: true)
+        XCTAssertNil(moved)
+        XCTAssertNotNil(stubbed.problem)
+        XCTAssertEqual(stubbed.selectedName, "a/old")
+    }
+
     func testAMoveAndADeletionAfterFaceID() async {
         let writer = writer()
         _ = await writer.create(name: "tests/source", value: "x", activates: true)
