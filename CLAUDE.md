@@ -48,6 +48,10 @@ Release:
   the tag. The Apple credentials are secrets of the environment `release`, which
   admits only `main`, so neither a branch nor a tag reaches them. Start a
   publishing run only when the owner asks for a release.
+- **A TestFlight build is a run of `testflight.yml` on `main`**; start one only
+  when the owner asks for a build. Its key comes from setec: never store an App
+  Store Connect key for it on GitHub. `ref` picks the commit to build, the
+  signing scripts always come from `main`.
 - `/bin/bash` on the GitHub runner is 3.2; `scripts/lint` runs
   `tools/check-workflow.sh` over every `run:` block.
 - Staple the app first, then build and submit the image from the stapled

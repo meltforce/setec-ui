@@ -81,8 +81,8 @@ and answers 401 against this API.
 | `project.yml` | The project definition. `*.xcodeproj` is generated from it and never committed. |
 | `tools/` | `check-workflow.sh`, which parses every workflow `run:` block with `/bin/bash -n`. |
 | `docs/` | The two README screenshots, one per appearance. `<picture>` in the README picks by `prefers-color-scheme`. |
-| `scripts/` | `setup`, `lint` and `test`, which the checks call; `screenshots`, which photographs the iPhone app's demo in a simulator; `codex-gate.sh`, the rule behind the check `codex`; `package.sh`, which builds the signed, notarized DMG for `make dmg`, `make notarize` and the release workflow. |
-| `.github/workflows/` | `ci.yml`, `claude-review.yml` and `codex-gate.yml`, the checks a pull request needs; `release.yml`, which builds and publishes the DMG. |
+| `scripts/` | `setup`, `lint` and `test`, which the checks call; `screenshots`, which photographs the iPhone app's demo in a simulator; `testflight/`, which archives the iPhone app and uploads it; `codex-gate.sh`, the rule behind the check `codex`; `package.sh`, which builds the signed, notarized DMG for `make dmg`, `make notarize` and the release workflow. |
+| `.github/workflows/` | `ci.yml`, `claude-review.yml` and `codex-gate.yml`, the checks a pull request needs; `release.yml`, which builds and publishes the DMG; `testflight.yml`, which uploads the iPhone app to TestFlight. |
 
 ## What runs outside this checkout
 
