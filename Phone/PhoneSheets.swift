@@ -11,6 +11,7 @@ private struct PhoneSheet<Content: View>: View {
     let canSubmit: Bool
     /// Whether closing by a swipe would lose something.
     let hasInput: Bool
+    var isDestructive = false
     let submit: @MainActor () async -> Void
     @ViewBuilder let content: Content
     @State private var isSubmitting = false
@@ -37,13 +38,14 @@ private struct PhoneSheet<Content: View>: View {
                         .accessibilityIdentifier("phone.sheet.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action) {
+                    Button(action, role: isDestructive ? .destructive : nil) {
                         isSubmitting = true
                         Task {
                             await submit()
                             isSubmitting = false
                         }
                     }
+                    .tint(isDestructive ? Color.red : nil)
                     .disabled(!canSubmit || isSubmitting)
                     .accessibilityIdentifier("phone.sheet.submit")
                 }
@@ -103,11 +105,13 @@ struct PhoneNewVersionSheet: View {
     @Environment(SecretStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let name: String
-    var edits = false
-    @State private var value = ""
-    @State private var current: String?
-    @State private var isLoading = false
+    @State private var draft: PhoneValueDraft
     @State private var activates = true
+
+    init(name: String, edits: Bool = false) {
+        self.name = name
+        _draft = State(initialValue: PhoneValueDraft(isEdit: edits))
+    }
 
     private var secret: Secret? {
         store.secrets.first { $0.name == name }
@@ -115,25 +119,24 @@ struct PhoneNewVersionSheet: View {
 
     var body: some View {
         PhoneSheet(
-            title: edits ? "Edit Value" : "New Version",
-            action: edits ? "Save" : "Create",
-            canSubmit: canSubmit,
-            hasInput: edits ? value != (current ?? "") : !value.isEmpty,
+            title: draft.isEdit ? "Edit Value" : "New Version",
+            action: draft.isEdit ? "Save" : "Create",
+            canSubmit: secret != nil && draft.canSave,
+            hasInput: draft.hasInput,
             submit: submit
         ) {
             Section {
                 HStack {
                     Text(verbatim: name)
                         .font(.callout.monospaced())
-                    if isLoading {
+                    if draft.isLoading {
                         Spacer()
                         ProgressView()
                     }
                 }
             }
-            PhoneValueEntry(value: $value, generatedLength: max(32, current?.count ?? 0)) {
-                current = await store.currentValue()
-                return current
+            PhoneValueEntry(value: $draft.value, generatedLength: max(32, draft.current?.count ?? 0)) {
+                await draft.fetchCurrent(store.currentValue)
             }
             if let secret {
                 Section {
@@ -145,28 +148,16 @@ struct PhoneNewVersionSheet: View {
             }
         }
         // A demo launch opens the sheet before the list is there.
-        .task(id: secret != nil) { await loadForEdit() }
-    }
-
-    private var canSubmit: Bool {
-        guard secret != nil, !isLoading else { return false }
-        return edits ? PhoneWriter.canSave(edited: value, from: current) : !value.isEmpty
-    }
-
-    private func loadForEdit() async {
-        guard edits, secret != nil, current == nil, value.isEmpty else { return }
-        isLoading = true
-        current = await store.currentValue()
-        // What was typed meanwhile is newer.
-        if value.isEmpty, let current {
-            value = current
+        .task(id: secret != nil) {
+            if secret != nil {
+                await draft.startEdit(store.currentValue)
+            }
         }
-        isLoading = false
     }
 
     private func explanation(_ secret: Secret) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !edits, !value.isEmpty, value == current {
+            if !draft.isEdit, !draft.value.isEmpty, draft.value == draft.current {
                 Text(verbatim: "Same value as v\(secret.activeVersion). This adds a duplicate.")
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("phone.sheet.duplicate")
@@ -181,7 +172,7 @@ struct PhoneNewVersionSheet: View {
     }
 
     private func submit() async {
-        if await store.createVersion(name: name, value: value, activate: activates) {
+        if await store.createVersion(name: name, value: draft.value, activate: activates) {
             dismiss()
         }
     }
@@ -249,6 +240,74 @@ struct PhoneTransferSheet: View {
     private var writer: PhoneWriter {
         PhoneWriter(store: store, lock: lock)
     }
+}
+
+/// Deletes a secret with all its versions. As on the Mac, its name has to be
+/// typed, here the last part alone. Face ID follows.
+struct PhoneDeleteSecretSheet: View {
+    @Environment(SecretStore.self) private var store
+    @Environment(AppLock.self) private var lock
+    let name: String
+    let finished: () -> Void
+    @State private var typed = ""
+
+    private var secret: Secret? {
+        store.secrets.first { $0.name == name }
+    }
+
+    private var leaf: String {
+        PhoneWriter.nameToType(for: name)
+    }
+
+    var body: some View {
+        PhoneSheet(
+            title: "Delete Secret",
+            action: "Delete",
+            canSubmit: secret != nil && PhoneWriter.confirmsDeletion(typed, of: name),
+            hasInput: !typed.isEmpty,
+            isDestructive: true,
+            submit: submit
+        ) {
+            Section {
+                Text(verbatim: name)
+                    .font(.callout.monospaced())
+            }
+            if let secret {
+                Section("What Happens") {
+                    Text(
+                        verbatim: secret.versions.count == 1
+                            ? "Its only version is deleted."
+                            :
+                            "All \(secret.versions.count) versions are deleted, including the active v\(secret.activeVersion)."
+                    )
+                    Text("Clients that fetch this name fail immediately.")
+                    Text("This cannot be undone. setec keeps no backup.")
+                        .foregroundStyle(.red)
+                }
+            }
+            Section {
+                TextField("Name", text: $typed, prompt: Text(verbatim: leaf))
+                    .font(.callout.monospaced())
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("phone.sheet.confirmName")
+            } header: {
+                Text(verbatim: "Type “\(leaf)” to Confirm")
+            }
+        }
+    }
+
+    private func submit() async {
+        if await PhoneWriter(store: store, lock: lock).delete(name) {
+            finished()
+        }
+    }
+}
+
+#Preview("Delete") {
+    PhoneDeleteSecretSheet(name: "apps/photos/api-key") {}
+        .environment(SecretStore.preview())
+        .environment(AppLock())
 }
 
 #Preview("New secret") {

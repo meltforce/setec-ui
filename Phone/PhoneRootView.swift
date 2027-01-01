@@ -79,8 +79,15 @@ struct PhoneRootView: View {
             PhoneTransferSheet(name: name, removesSource: false, finished: showTransferred)
         case let .moveSecret(name):
             PhoneTransferSheet(name: name, removesSource: true, finished: showTransferred)
-        case .deleteSecret, .deleteVersion:
-            // The iPhone asks at the control instead.
+        case let .deleteSecret(name):
+            PhoneDeleteSecretSheet(name: name) {
+                model.store.sheet = nil
+                if !path.isEmpty {
+                    path.removeLast()
+                }
+            }
+        case .deleteVersion:
+            // The iPhone asks with an alert instead.
             EmptyView()
         }
     }

@@ -44,7 +44,8 @@ SwiftUI:
   test (`XCUIElement.hover()`).
 - A `confirmationDialog` cannot be driven by the agent; a destructive
   confirmation is a sheet (`App/Sheets/DeleteVersionSheet.swift`). The iPhone
-  app asks with one at the control, as iOS does; `--ask` in the demo opens it.
+  app asks with one to activate and with an alert to delete a version; `--ask`
+  in the demo opens them.
 
 Release:
 

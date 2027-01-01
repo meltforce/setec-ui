@@ -99,6 +99,7 @@ enum PhoneRoute: Hashable {
         case let ("version", name?): .newVersion(name)
         case let ("edit", name?): .editValue(name)
         case let ("copy", name?): .copySecret(name)
+        case let ("delete", name?): .deleteSecret(name)
         case let ("move", name?): .moveSecret(name)
         default: nil
         }

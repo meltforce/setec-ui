@@ -21,11 +21,6 @@ struct PhoneWriter {
         accepts(newName: name) && !value.isEmpty
     }
 
-    /// Saving the value an edit started from would add a duplicate.
-    static func canSave(edited value: String, from current: String?) -> Bool {
-        !value.isEmpty && value != current
-    }
-
     /// The name the secret got, or nil when it was not created.
     func create(name: String, value: String, activates: Bool) async -> String? {
         let target = SecretName.normalize(name)
@@ -48,6 +43,15 @@ struct PhoneWriter {
             store.selectedName = name
         }
         return nil
+    }
+
+    /// Deleting a secret takes the last part of its name, typed.
+    static func nameToType(for name: String) -> String {
+        name.split(separator: "/").last.map(String.init) ?? name
+    }
+
+    static func confirmsDeletion(_ typed: String, of name: String) -> Bool {
+        typed.trimmingCharacters(in: .whitespacesAndNewlines) == nameToType(for: name)
     }
 
     func delete(_ name: String) async -> Bool {

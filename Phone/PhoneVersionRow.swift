@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// One stored version: Activate at its button, deletion by a swipe. Both ask
-/// where they were tapped.
+/// first.
 struct PhoneVersionRow: View {
     @Environment(SecretStore.self) private var store
     let version: Int
     let secret: Secret
-    /// Lets a demo launch show the question.
-    var asksAtLaunch = false
+    /// The question a demo launch opens with.
+    var asksAtLaunch: String?
     @State private var asksToActivate = false
     @State private var asksToDelete = false
 
@@ -44,11 +44,10 @@ struct PhoneVersionRow: View {
                     .accessibilityIdentifier("phone.detail.delete.\(version)")
             }
         }
-        .confirmationDialog(
-            Text(verbatim: "Delete v\(version)?"),
-            isPresented: $asksToDelete,
-            titleVisibility: .visible
-        ) {
+        // An alert, which covers the screen and has a Cancel of its own. The
+        // bubble Activate asks with is too easy to confirm in passing.
+        .alert(Text(verbatim: "Delete v\(version) of \(secret.leaf)?"), isPresented: $asksToDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete Version", role: .destructive) {
                 Task { _ = await store.deleteVersion(name: secret.name, version: version) }
             }
@@ -56,9 +55,8 @@ struct PhoneVersionRow: View {
             Text(verbatim: "Only v\(version) is removed. setec keeps no backup of it.")
         }
         .task {
-            if asksAtLaunch {
-                asksToActivate = true
-            }
+            asksToActivate = asksAtLaunch == "activate" && version == secret.latestVersion
+            asksToDelete = asksAtLaunch == "delete" && version == secret.versions.first
         }
     }
 
