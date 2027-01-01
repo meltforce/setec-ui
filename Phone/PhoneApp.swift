@@ -25,16 +25,24 @@ final class PhoneModel {
     /// The screens a demo launch starts on.
     private(set) var path: [PhoneRoute] = []
     private(set) var revealsAtLaunch = false
+    private(set) var asksAtLaunch: String?
+    private(set) var sheetAtLaunch: SecretStore.Sheet?
 
     init(arguments: [String]) {
         #if DEBUG
         if let demo = DemoLaunch(arguments: arguments) {
             store = demo.unconfigured ? SecretStore(server: nil) : .demo()
             access = .preview()
-            lock = AppLock(isEnabled: demo.locked, authenticate: { throw LAError(.userCancel) })
+            lock = AppLock(isEnabled: demo.locked, authenticate: { _ in
+                if demo.locked {
+                    throw LAError(.userCancel)
+                }
+            })
             isDemo = true
             path = PhoneRoute.path(for: demo)
             revealsAtLaunch = demo.reveal
+            asksAtLaunch = demo.ask
+            sheetAtLaunch = PhoneRoute.sheet(for: demo)
             return
         }
         #endif
@@ -83,6 +91,16 @@ enum PhoneRoute: Hashable {
         default: break
         }
         return path
+    }
+
+    static func sheet(for demo: DemoLaunch) -> SecretStore.Sheet? {
+        switch (demo.sheet, demo.show) {
+        case ("new", _): .newSecret
+        case let ("version", name?): .newVersion(name)
+        case let ("copy", name?): .copySecret(name)
+        case let ("move", name?): .moveSecret(name)
+        default: nil
+        }
     }
     #endif
 }

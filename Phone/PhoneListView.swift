@@ -31,7 +31,10 @@ struct PhoneListView: View {
         }
         .navigationTitle(title)
         .navigationSubtitle(Text("\(store.secrets(in: scope).count) secrets"))
-        .toolbar { sortMenu }
+        .toolbar {
+            sortMenu
+            NewSecretItems()
+        }
         .secretSearch($query, count: store.secrets.count)
         .refreshesSecrets(store)
     }

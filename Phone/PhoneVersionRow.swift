@@ -1,0 +1,87 @@
+import SwiftUI
+
+/// One stored version: Activate at its button, deletion by a swipe. Both ask
+/// where they were tapped.
+struct PhoneVersionRow: View {
+    @Environment(SecretStore.self) private var store
+    let version: Int
+    let secret: Secret
+    /// Lets a demo launch show the question.
+    var asksAtLaunch = false
+    @State private var asksToActivate = false
+    @State private var asksToDelete = false
+
+    private var isActive: Bool {
+        version == secret.activeVersion
+    }
+
+    var body: some View {
+        HStack {
+            Text(verbatim: "v\(version)")
+                .font(.body.monospaced().weight(.semibold))
+            if version == secret.latestVersion, !isActive {
+                Text("Latest").foregroundStyle(.orange)
+            }
+            Spacer()
+            if isActive {
+                Text("Active").foregroundStyle(.tint)
+            } else {
+                activateButton
+            }
+        }
+        .accessibilityIdentifier("phone.detail.version.\(version)")
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !isActive {
+                // Without the destructive role, which takes the row out of the
+                // list before the question is answered.
+                Button("Delete", systemImage: "trash") { asksToDelete = true }
+                    .tint(.red)
+                    .accessibilityIdentifier("phone.detail.delete.\(version)")
+            }
+        }
+        .confirmationDialog(
+            Text(verbatim: "Delete v\(version)?"),
+            isPresented: $asksToDelete,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Version", role: .destructive) {
+                Task { _ = await store.deleteVersion(name: secret.name, version: version) }
+            }
+        } message: {
+            Text(verbatim: "Only v\(version) is removed. setec keeps no backup of it.")
+        }
+        .task {
+            if asksAtLaunch {
+                asksToActivate = true
+            }
+        }
+    }
+
+    private var activateButton: some View {
+        Button("Activate") { asksToActivate = true }
+            .buttonStyle(.borderless)
+            .disabled(store.busy != nil)
+            .accessibilityIdentifier("phone.detail.activate.\(version)")
+            .confirmationDialog(
+                Text(verbatim: "Activate v\(version)?"),
+                isPresented: $asksToActivate,
+                titleVisibility: .visible
+            ) {
+                Button("Activate") {
+                    Task { _ = await store.activate(name: secret.name, version: version) }
+                }
+            } message: {
+                Text(
+                    verbatim: "Clients get v\(version) on their next fetch. v\(secret.activeVersion) stays stored."
+                )
+            }
+    }
+}
+
+#Preview {
+    List {
+        PhoneVersionRow(version: 1, secret: Secret(name: "apps/demo", versions: [1, 2], activeVersion: 2))
+        PhoneVersionRow(version: 2, secret: Secret(name: "apps/demo", versions: [1, 2], activeVersion: 2))
+    }
+    .environment(SecretStore.preview())
+}

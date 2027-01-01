@@ -177,11 +177,15 @@ private final class DemoURLProtocol: URLProtocol {
 /// - `--show <name>`: open that secret
 /// - `--reveal`: reveal and copy its value
 /// - `--open <screen>`: push `all`, `access` or `settings` on top
+/// - `--sheet <sheet>`: open `new`, `version`, `copy` or `move`
+/// - `--ask <question>`: ask to `activate` or `delete`
 /// - `--locked`: start behind the lock
 /// - `--unconfigured`: start without a server
 struct DemoLaunch: Equatable {
     var show: String?
     var open: String?
+    var sheet: String?
+    var ask: String?
     var reveal: Bool
     var locked: Bool
     var unconfigured: Bool
@@ -194,6 +198,8 @@ struct DemoLaunch: Equatable {
         }
         show = value(after: "--show")
         open = value(after: "--open")
+        sheet = value(after: "--sheet")
+        ask = value(after: "--ask")
         reveal = arguments.contains("--reveal")
         locked = arguments.contains("--locked")
         unconfigured = arguments.contains("--unconfigured")

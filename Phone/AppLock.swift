@@ -11,8 +11,8 @@ import Observation
 @MainActor
 @Observable
 final class AppLock {
-    /// Throws when the person is not authenticated.
-    typealias Authenticate = @MainActor () async throws -> Void
+    /// Shows the reason and throws when the person is not authenticated.
+    typealias Authenticate = @MainActor (_ reason: String) async throws -> Void
 
     /// How long the app may be away before it locks. Long enough by default
     /// to paste a copied value elsewhere and come back.
@@ -113,11 +113,25 @@ final class AppLock {
         shouldAsk = false
         defer { isAuthenticating = false }
         do {
-            try await authenticate()
+            try await authenticate("Unlock your secrets")
             isLocked = false
             problem = nil
         } catch {
             problem = Self.message(for: error)
+        }
+    }
+
+    /// Asks again before something that cannot be undone. A refusal needs no
+    /// message: the system's own sheet has shown it.
+    func confirm(_ reason: String) async -> Bool {
+        guard !isLocked, !isAuthenticating else { return false }
+        isAuthenticating = true
+        defer { isAuthenticating = false }
+        do {
+            try await authenticate(reason)
+            return true
+        } catch {
+            return false
         }
     }
 
@@ -130,11 +144,11 @@ final class AppLock {
     }
 
     /// Face ID, and the device passcode where Face ID fails or is not set up.
-    nonisolated static func askDeviceOwner() async throws {
+    nonisolated static func askDeviceOwner(_ reason: String) async throws {
         let context = LAContext()
         guard try await context.evaluatePolicy(
             .deviceOwnerAuthentication,
-            localizedReason: "Unlock your secrets"
+            localizedReason: reason
         ) else {
             throw LAError(.authenticationFailed)
         }

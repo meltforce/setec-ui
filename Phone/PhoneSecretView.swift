@@ -4,7 +4,12 @@ import SwiftUI
 struct PhoneSecretView: View {
     @Environment(SecretStore.self) private var store
     @Environment(AccessStore.self) private var access
+    @Environment(AppLock.self) private var lock
+    @Environment(\.dismiss) private var dismiss
     let name: String
+    /// The question a demo launch opens with.
+    var asksAtLaunch: String?
+    @State private var asksToDelete = false
 
     private var secret: Secret? {
         store.secrets.first { $0.name == name }
@@ -25,6 +30,10 @@ struct PhoneSecretView: View {
         .navigationTitle(Text(verbatim: secret?.leaf ?? name))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
+        .toolbar {
+            moreMenu
+            newVersionItem
+        }
         .onAppear {
             store.dismissProblem()
             store.selectedName = name
@@ -35,7 +44,10 @@ struct PhoneSecretView: View {
                 store.selectedName = nil
             }
         }
-        .task { await access.loadIfNeeded() }
+        .task {
+            asksToDelete = asksAtLaunch == "delete"
+            await access.loadIfNeeded()
+        }
     }
 
     private func content(_ secret: Secret) -> some View {
@@ -47,7 +59,11 @@ struct PhoneSecretView: View {
             }
             Section("Versions") {
                 ForEach(secret.versions.reversed(), id: \.self) { version in
-                    versionRow(version, of: secret)
+                    PhoneVersionRow(
+                        version: version,
+                        secret: secret,
+                        asksAtLaunch: asksAtLaunch == "activate" && version == secret.latestVersion
+                    )
                 }
             }
             if access.isConfigured {
@@ -77,19 +93,58 @@ struct PhoneSecretView: View {
         .listRowInsets(.horizontal, 0)
     }
 
-    private func versionRow(_ version: Int, of secret: Secret) -> some View {
-        HStack {
-            Text(verbatim: "v\(version)")
-                .font(.body.monospaced().weight(.semibold))
-            Spacer()
-            if version == secret.activeVersion {
-                Text("Active").foregroundStyle(.tint)
-            } else if version == secret.latestVersion {
-                Text("Latest").foregroundStyle(.orange)
+    private var moreMenu: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu("More", systemImage: "ellipsis") {
+                Button("Copy To…", systemImage: "doc.on.doc") { store.sheet = .copySecret(name) }
+                    .accessibilityIdentifier("phone.detail.copyTo")
+                Button("Move To…", systemImage: "arrow.right") { store.sheet = .moveSecret(name) }
+                    .accessibilityIdentifier("phone.detail.moveTo")
+                Divider()
+                Button("Delete Secret…", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                    .accessibilityIdentifier("phone.detail.deleteSecret")
+            }
+            .disabled(secret == nil || store.busy != nil)
+            .accessibilityIdentifier("phone.detail.more")
+            .confirmationDialog(
+                Text(verbatim: "Delete \(secret?.leaf ?? name)?"),
+                isPresented: $asksToDelete,
+                titleVisibility: .visible
+            ) {
+                Button("Delete Secret", role: .destructive) {
+                    Task { await deleteSecret() }
+                }
+            } message: {
+                Text(verbatim: deletionWarning)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("phone.detail.version.\(version)")
+    }
+
+    @ToolbarContentBuilder
+    private var newVersionItem: some ToolbarContent {
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button("New Version", systemImage: "plus") { store.sheet = .newVersion(name) }
+                .labelStyle(.titleAndIcon)
+                .disabled(secret == nil || store.busy != nil)
+                .accessibilityIdentifier("phone.detail.newVersion")
+        }
+    }
+
+    private var deletionWarning: String {
+        let count = secret?.versions.count ?? 0
+        return (count == 1 ? "Its only version is removed. " : "All \(count) versions are removed. ")
+            + "Clients that fetch this name fail immediately. setec keeps no backup."
+    }
+
+    private func deleteSecret() async {
+        guard await lock.confirm("Delete \(name)") else { return }
+        if await store.deleteSecret(name: name) {
+            dismiss()
+        } else {
+            // The store let go of it, and this screen still shows it.
+            store.selectedName = name
+        }
     }
 
     private func accessRow(_ secret: Secret) -> some View {
@@ -224,4 +279,5 @@ struct PhoneValueView: View {
     }
     .environment(SecretStore.preview())
     .environment(AccessStore.preview())
+    .environment(AppLock())
 }
