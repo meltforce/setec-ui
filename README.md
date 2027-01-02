@@ -46,6 +46,10 @@ The iPhone app covers the same workflow, behind Face ID, on iOS 27 or newer. You
 build and install it yourself with Xcode and your own Apple Account:
 [`docs/iphone.md`](docs/iphone.md) has the steps.
 
+<img alt="The iPhone app's start screen with the groups" src="docs/iphone-list.png" width="260"> <img alt="A secret on the iPhone with its value hidden, its versions and its access list" src="docs/iphone-detail.png" width="260">
+
+The pictures show the demo with invented data.
+
 ## The access matrix and the two entries it reads
 
 The grant matrix in the detail column does not come from setec — setec has no
@@ -87,7 +91,7 @@ and answers 401 against this API.
 | `Resources/` | `Info.plist` and `App.entitlements` are generated from `project.yml` by `make project` and are gitignored. |
 | `project.yml` | The project definition. `*.xcodeproj` is generated from it and never committed. |
 | `tools/` | `check-workflow.sh`, which parses every workflow `run:` block with `/bin/bash -n`. |
-| `docs/` | `iphone.md`, how to build and install the iPhone app, with its two screenshots; and the two README screenshots, one per appearance. `<picture>` in the README picks by `prefers-color-scheme`. |
+| `docs/` | `iphone.md`, how to build and install the iPhone app, and its two screenshots, which the README shows too; and the two Mac screenshots, one per appearance. `<picture>` in the README picks by `prefers-color-scheme`. |
 | `scripts/` | `setup`, `lint` and `test`, which the checks call; `screenshots`, which photographs the iPhone app's demo in a simulator; `testflight/`, which archives the iPhone app and uploads it; `codex-gate.sh`, the rule behind the check `codex`; `package.sh`, which builds the signed, notarized DMG for `make dmg`, `make notarize` and the release workflow. |
 | `.github/workflows/` | `ci.yml`, `claude-review.yml` and `codex-gate.yml`, the checks a pull request needs; `release.yml`, which builds and publishes the DMG; `testflight.yml`, which uploads the iPhone app to TestFlight. |
 

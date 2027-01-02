@@ -25,7 +25,8 @@ passcode. There is no download: you build it yourself with Xcode.
 
    If you do not know your team ID, do step 2, pick your team in Xcode under
    *Signing & Capabilities* of the target `SetecPhone`, and read it with
-   `grep DEVELOPMENT_TEAM SetecUI.xcodeproj/project.pbxproj`.
+   `grep DEVELOPMENT_TEAM SetecUI.xcodeproj/project.pbxproj`. It is the one that
+   differs from the ID in `project.yml`.
 
 2. Run `make project`, then `open SetecUI.xcodeproj`. `make project` overwrites
    changes made only in Xcode, so keep both values in `project.yml`.
