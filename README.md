@@ -1,11 +1,11 @@
 # setec-ui
 
-A native macOS app for [setec](https://github.com/tailscale/setec), Tailscale's
-secrets service, which today is driven only by the `setec` CLI. It covers the
-read-and-rotate workflow: find a secret by group, filter or search, reveal and
-copy its value, publish a new version, roll back by activating an older one,
-delete a version or a whole secret, copy or move a secret to another name, and
-see which tailnet principals hold which grant.
+A native macOS and iPhone app for [setec](https://github.com/tailscale/setec),
+Tailscale's secrets service, which today is driven only by the `setec` CLI. It
+covers the read-and-rotate workflow: find a secret by group, filter or search,
+reveal and copy its value, publish a new version, roll back by activating an
+older one, delete a version or a whole secret, copy or move a secret to another
+name, and see which tailnet principals hold which grant.
 
 The app talks to a setec server over the tailnet. Identity comes from the local
 `tailscaled`, so there is no login screen and no token to enter.
@@ -39,6 +39,12 @@ setec server named in Settings on first launch.
 
 Building it yourself needs neither: `make run` for a Debug build, `make dmg` for
 the same disk image the release carries.
+
+## iPhone
+
+The iPhone app covers the same workflow, behind Face ID, on iOS 27 or newer. You
+build and install it yourself with Xcode and your own Apple Account:
+[`docs/iphone.md`](docs/iphone.md) has the steps.
 
 ## The access matrix and the two entries it reads
 
@@ -81,7 +87,7 @@ and answers 401 against this API.
 | `Resources/` | `Info.plist` and `App.entitlements` are generated from `project.yml` by `make project` and are gitignored. |
 | `project.yml` | The project definition. `*.xcodeproj` is generated from it and never committed. |
 | `tools/` | `check-workflow.sh`, which parses every workflow `run:` block with `/bin/bash -n`. |
-| `docs/` | The two README screenshots, one per appearance. `<picture>` in the README picks by `prefers-color-scheme`. |
+| `docs/` | `iphone.md`, how to build and install the iPhone app, with its two screenshots; and the two README screenshots, one per appearance. `<picture>` in the README picks by `prefers-color-scheme`. |
 | `scripts/` | `setup`, `lint` and `test`, which the checks call; `screenshots`, which photographs the iPhone app's demo in a simulator; `testflight/`, which archives the iPhone app and uploads it; `codex-gate.sh`, the rule behind the check `codex`; `package.sh`, which builds the signed, notarized DMG for `make dmg`, `make notarize` and the release workflow. |
 | `.github/workflows/` | `ci.yml`, `claude-review.yml` and `codex-gate.yml`, the checks a pull request needs; `release.yml`, which builds and publishes the DMG; `testflight.yml`, which uploads the iPhone app to TestFlight. |
 
